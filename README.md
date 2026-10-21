@@ -69,3 +69,31 @@ When an exercise is done, commit and push, so your work is on GitHub and CI has 
 ## Save your free quota
 
 Stop the codespace when you finish (**Code → Codespaces → … → Stop codespace**) and delete codespaces you no longer need.
+
+## Session transcript
+$ node mcp-server/server.js
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"me","version":"1.0.0"}}}
+got: {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"me","version":"1.0.0"}}}
+{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-11-25","capabilities":{"tools":{}},"serverInfo":{"name":"myMcpServer","version":"0.0.1"}}}
+{"jsonrpc":"2.0","method":"notifications/initialized"}
+got: {"jsonrpc":"2.0","method":"notifications/initialized"}
+{"jsonrpc":"2.0","id":2,"method":"tools/list"}
+got: {"jsonrpc":"2.0","id":2,"method":"tools/list"}
+{"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"find_lecture","description":"Look up one course lecture by its number (1 to 12). Use it when someone asks what a particular lecture covers. Returns the lecture title and its topics as one line of text.","inputSchema":{"type":"object","properties":{"number":{"type":"integer","description":"Lecture number, 1 to 12"}},"required":["number"]}},{"name":"count_lectures","description":"Counts the total number of lectures available. Use when someone wants to know how many lectures are there in total. Returns an integer for the totalnumber of lectures","inputSchema":{"type":"object","properties":{}}}]}}
+{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"find_lecture","arguments":{"number":5}}}
+got: {"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"find_lecture","arguments":{"number":5}}}
+{"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"text","text":"Lecture 5: What the agent built, part 1. Topics: HTTP, REST vs GraphQL, data modeling, ORM, layers"}],"isError":false}}
+{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"find_lecture","arguments":{"number":99}}}
+got: {"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"find_lecture","arguments":{"number":99}}}
+{"jsonrpc":"2.0","id":4,"result":{"content":[{"type":"text","text":"Lecture not found: 99. The course has lectures 1 to 12."}],"isError":true}}
+^C
+
+## The description experiment
+1. What i changed: I changed only the description of find_lecture from “Look up one course lecture by its number (1 to 12). Use it when someone asks what a particular lecture covers. Returns the lecture title and its topics as one line of text.” to the vague “Gets some info about lectures.”
+
+2. Whether the model chose differently: The model (which i had to change to gamma-4-31b-it) did not choose differently, both times it called find_lecture(number: 7) on its own and answered correctly.
+
+3. Why do i think so?: I think this is because the model also reads the tool name and the number parameter, and with only two tools the question “What does lecture 7 cover?” matched find_lecture clearly, so the vague description did not matter here. It would matter more when many similar tools exist.
+
+## How to start it
+npm run --silent mcp
