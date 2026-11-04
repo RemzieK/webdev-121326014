@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Upcoming Events - UniClubs</title>
+    <style>
+        body { font-family: sans-serif; max-width: 800px; margin: 40px auto; padding: 20px; }
+        .state { margin-top: 20px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        th { background-color: #f4f4f4; }
+        button { padding: 8px 12px; cursor: pointer; }
+        .error { color: red; margin-right: 10px; }
+    </style>
+</head>
+<body>
+    <h2>Upcoming Club Sessions</h2>
+    <button id="logoutBtn" style="float: right;">Sign Out</button>
+
+    <div id="loading" class="state">Loading sessions...</div>
+    <div id="empty" class="state" style="display: none;">No upcoming sessions published at this time.</div>
+    <div id="error" class="state" style="display: none;">
+        <span id="errorMessage" class="error">Failed to load events.</span>
+        <button id="retryBtn">Retry</button>
+    </div>
+
+    <div id="success" class="state" style="display: none;">
+        <table>
+            <thead>
+                <tr>
+                    <th>Club</th>
+                    <th>Session</th>
+                    <th>Date</th>
+                    <th>Time</th>
+                    <th>Room</th>
+                    <th>Available Places</th>
+                </tr>
+            </thead>
+            <tbody id="eventsTableBody"></tbody>
+        </table>
+    </div>
+
+    <script>
+        async function fetchEvents() {
+            const loading = document.getElementById('loading');
+            const empty = document.getElementById('empty');
+            const error = document.getElementById('error');
+            const success = document.getElementById('success');
+            const tbody = document.getElementById('eventsTableBody');
+
+            loading.style.display = 'block';
+            empty.style.display = 'none';
+            error.style.display = 'none';
+            success.style.display = 'none';
+
+            try {
+                const res = await fetch('/api/events');
+                if (res.status === 401) {
+                    window.location.href = '/login.html';
+                    return;
+                }
+                if (!res.ok) {
+                    throw new Error('Failed to load events.');
+                }
+                const events = await res.json();
+                loading.style.display = 'none';
+
+                if (events.length === 0) {
+                    empty.style.display = 'block';
+                } else {
+                    tbody.innerHTML = '';
+                    events.forEach(ev => {
+                        const tr = document.createElement('tr');
+                        const dateStr = new Date(ev.date).toLocaleDateString();
+                        tr.innerHTML = `
+                            <td>${escapeHtml(ev.clubName)}</td>
+                            <td>${escapeHtml(ev.name)}</td>
+                            <td>${dateStr} (${ev.day})</td>
+                            <td>${escapeHtml(ev.time)}</td>
+                            <td>${escapeHtml(ev.room)}</td>
+                            <td>${ev.availablePlaces} / ${ev.maximumCapacity}</td>
+                        `;
+                        tbody.appendChild(tr);
+                    });
+                    success.style.display = 'block';
+                }
+            } catch (err) {
+                loading.style.display = 'none';
+                document.getElementById('errorMessage').textContent = err.message || 'Network error.';
+                error.style.display = 'block';
+            }
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        }
+
+        document.getElementById('retryBtn').addEventListener('click', fetchEvents);
+        document.getElementById('logoutBtn').addEventListener('click', async () => {
+            await fetch('/api/auth/logout', { method: 'POST' });
+            window.location.href = '/login.html';
+        });
+
+        fetchEvents();
+    </script>
+</body>
+</html>

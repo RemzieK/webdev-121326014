@@ -1,0 +1,13 @@
+/workspaces/webdev-121326014/src/ClubApp.Domain/obj/Debug/net8.0/ClubApp.Domain.GeneratedMSBuildEditorConfig.editorconfig
+/workspaces/webdev-121326014/src/ClubApp.Domain/obj/Debug/net8.0/ClubApp.Domain.AssemblyInfoInputs.cache
+/workspaces/webdev-121326014/src/ClubApp.Domain/obj/Debug/net8.0/ClubApp.Domain.AssemblyInfo.cs
+/workspaces/webdev-121326014/src/ClubApp.Domain/obj/Debug/net8.0/ClubApp.Domain.csproj.CoreCompileInputs.cache
+/workspaces/webdev-121326014/src/ClubApp.Domain/obj/Debug/net8.0/ClubApp.Domain.sourcelink.json
+/workspaces/webdev-121326014/src/ClubApp.Domain/bin/Debug/net8.0/ClubApp.Domain.deps.json
+/workspaces/webdev-121326014/src/ClubApp.Domain/bin/Debug/net8.0/ClubApp.Domain.dll
+/workspaces/webdev-121326014/src/ClubApp.Domain/bin/Debug/net8.0/ClubApp.Domain.pdb
+/workspaces/webdev-121326014/src/ClubApp.Domain/obj/Debug/net8.0/ClubApp.Domain.csproj.AssemblyReference.cache
+/workspaces/webdev-121326014/src/ClubApp.Domain/obj/Debug/net8.0/ClubApp.Domain.dll
+/workspaces/webdev-121326014/src/ClubApp.Domain/obj/Debug/net8.0/refint/ClubApp.Domain.dll
+/workspaces/webdev-121326014/src/ClubApp.Domain/obj/Debug/net8.0/ClubApp.Domain.pdb
+/workspaces/webdev-121326014/src/ClubApp.Domain/obj/Debug/net8.0/ref/ClubApp.Domain.dll

@@ -3,19 +3,19 @@
 Read this file at the start of every session. Keep it short and correct; update it when the project changes.
 
 ## Project
-<!-- One or two sentences: what the app does and for whom. Link SPEC.md. -->
+A university club scheduling and registration platform where club owners publish weekly club sessions and students browse a shared calendar and register for individual sessions. Club owners can manage their sessions and view registered students.
 See `SPEC.md` for goals, non-goals and acceptance criteria.
 
 ## Commands
-<!-- How to install, run, test. Keep these exact and working. -->
-- Install: 
-- Run: 
-- Test: 
-- Coverage: 
-- MCP server: 
+- Install: export PATH="$HOME/.dotnet:$PATH" && dotnet restore
+- Run: export PATH="$HOME/.dotnet:$PATH" && dotnet run --project src/ClubApp.Api
+- Test: export PATH="$HOME/.dotnet:$PATH" && dotnet test
+- Coverage:
+- MCP server: npm run --silent mcp
 
 ## Conventions
-<!-- Folder layout, naming, where business rules live, how errors are returned to the client. -->
+- Organize code into separate layers: Frontend/ for HTML, CSS and JavaScript, API/ for ASP.NET Core endpoints, Application/ for business logic, Domain/ for entities and business rules, and Infrastructure/ for database access using Entity Framework Core.
+- Follow SOLID, Clean Architecture, DRY and appropriate Domain-Driven Design principles. Keep business rules in the Domain and Application layers, keep controllers thin, use dependency injection, and avoid unnecessary abstractions or duplicated code.
 
 ## Layers
 <!-- Fill in the file or folder for each layer. -->
@@ -30,7 +30,7 @@ that talks to the database directly is a second, unguarded way into your data: n
 
 ## The model feature
 <!-- Provider, env var, and the call site. -->
-- The provider is named in exactly one file: 
+- The provider is named in exactly one file:
 - The key comes from an environment variable and is never committed or logged.
 - Every call has a timeout and a deterministic fallback, so the app still works when the provider is down or rate-limited.
 - The model's output is re-checked against real data before anything is saved or shown.

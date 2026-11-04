@@ -1,0 +1,58 @@
+{
+  "Version": 1,
+  "Hash": "l6TEENspJLNWb9FDYPgD45jvePYFZIrSBbtlc5eSSD0=",
+  "Source": "ClubApp.Api",
+  "BasePath": "_content/ClubApp.Api",
+  "Mode": "Default",
+  "ManifestType": "Build",
+  "ReferencedProjectsConfiguration": [],
+  "DiscoveryPatterns": [
+    {
+      "Name": "ClubApp.Api/wwwroot",
+      "Source": "ClubApp.Api",
+      "ContentRoot": "/workspaces/webdev-121326014/src/ClubApp.Api/wwwroot/",
+      "BasePath": "_content/ClubApp.Api",
+      "Pattern": "**"
+    }
+  ],
+  "Assets": [
+    {
+      "Identity": "/workspaces/webdev-121326014/src/ClubApp.Api/wwwroot/events.html",
+      "SourceId": "ClubApp.Api",
+      "SourceType": "Discovered",
+      "ContentRoot": "/workspaces/webdev-121326014/src/ClubApp.Api/wwwroot/",
+      "BasePath": "_content/ClubApp.Api",
+      "RelativePath": "events.html",
+      "AssetKind": "All",
+      "AssetMode": "All",
+      "AssetRole": "Primary",
+      "AssetMergeBehavior": "PreferTarget",
+      "AssetMergeSource": "",
+      "RelatedAsset": "",
+      "AssetTraitName": "",
+      "AssetTraitValue": "",
+      "CopyToOutputDirectory": "Never",
+      "CopyToPublishDirectory": "PreserveNewest",
+      "OriginalItemSpec": "wwwroot/events.html"
+    },
+    {
+      "Identity": "/workspaces/webdev-121326014/src/ClubApp.Api/wwwroot/login.html",
+      "SourceId": "ClubApp.Api",
+      "SourceType": "Discovered",
+      "ContentRoot": "/workspaces/webdev-121326014/src/ClubApp.Api/wwwroot/",
+      "BasePath": "_content/ClubApp.Api",
+      "RelativePath": "login.html",
+      "AssetKind": "All",
+      "AssetMode": "All",
+      "AssetRole": "Primary",
+      "AssetMergeBehavior": "PreferTarget",
+      "AssetMergeSource": "",
+      "RelatedAsset": "",
+      "AssetTraitName": "",
+      "AssetTraitValue": "",
+      "CopyToOutputDirectory": "Never",
+      "CopyToPublishDirectory": "PreserveNewest",
+      "OriginalItemSpec": "wwwroot/login.html"
+    }
+  ]
+}

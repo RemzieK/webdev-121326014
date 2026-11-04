@@ -3,5 +3,8 @@
 One row per agent session. In Gemini CLI, type `/stats` before you quit and copy the input and output tokens. Copilot shows credits instead of tokens: write those in the credits column. The free tier charges nothing, so record what the session **would cost at the provider's published list price**, and note once below the table which price list you used. Leave the cost empty for rows that only show credits.
 
 | Date | Tool | Input tokens | Output tokens | Credits (if no tokens) | List-price cost |
-|21.10.2026|Gemini CLI (gemma-4-31b-it) with good descr|25,760 (24,409 cache reads)|45|---|0(free tier)|
-|21.10.2026|Gemini CLI (gemma-4-31b-it) with vague descr|25,775 (24,400 cache reads)|88|---|0(free tier)|
+| 2026-10-21 | Gemini CLI (gemma-4-31b-it) with good descr | 25,760 (24,409 cache reads) | 45 |---| 0(free tier) |
+| 2026-10-21 | Gemini CLI (gemma-4-31b-it) with vague descr | 25,775 (24,400 cache reads) | 88 |---| 0(free tier)|
+| 2026-11-04 | Gemini CLI (gemini-3.5-flash-lite) | Not recorded | Not recorded | Not recorded | 0 |
+At the end of the session before finishing some frontend pages the terminal kept flickering, not allowing me to take any action so i needed to end the session and open a new one finishing the task
+| 2026-11-04 | Gemini CLI (gemini-3.5-flash-lite) Finishing prev session|266,411 (211,430 cache reads) | 1,600 |---| 0(free tier) |

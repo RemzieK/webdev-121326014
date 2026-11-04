@@ -1,0 +1,1 @@
+{"ContentRoots":["/workspaces/webdev-121326014/src/ClubApp.Api/wwwroot/"],"Root":{"Children":{"events.html":{"Children":null,"Asset":{"ContentRootIndex":0,"SubPath":"events.html"},"Patterns":null},"login.html":{"Children":null,"Asset":{"ContentRootIndex":0,"SubPath":"login.html"},"Patterns":null}},"Asset":null,"Patterns":[{"ContentRootIndex":0,"Pattern":"**","Depth":0}]}}
