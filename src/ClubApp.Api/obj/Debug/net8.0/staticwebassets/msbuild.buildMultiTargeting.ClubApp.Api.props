@@ -1,3 +1,0 @@
-﻿<Project>
-  <Import Project="../build/ClubApp.Api.props" />
-</Project>
