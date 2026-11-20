@@ -7,18 +7,20 @@ A university club scheduling and registration platform where club owners publish
 See `SPEC.md` for goals, non-goals and acceptance criteria.
 
 ## Commands
-- Install: export PATH="$HOME/.dotnet:$PATH" && dotnet restore
-- Run: export PATH="$HOME/.dotnet:$PATH" && dotnet run --project src/ClubApp.Api
-- Test: export PATH="$HOME/.dotnet:$PATH" && dotnet test
-- Coverage:
+- Install: npm install
+- Run: npm start
+- Test: npm test
+- Coverage: node --test --experimental-test-coverage --test-coverage-include='src/**' --test-coverage-exclude='test/**'
 - MCP server: npm run --silent mcp
 
 ## Conventions
-- Organize code into separate layers: Frontend/ for HTML, CSS and JavaScript, API/ for ASP.NET Core endpoints, Application/ for business logic, Domain/ for entities and business rules, and Infrastructure/ for database access using Entity Framework Core.
-- Follow SOLID, Clean Architecture, DRY and appropriate Domain-Driven Design principles. Keep business rules in the Domain and Application layers, keep controllers thin, use dependency injection, and avoid unnecessary abstractions or duplicated code.
+-  Node.js with Express. Server code is in src/: routes/ (HTTP only), services/ (all business rules), data/ (the only place SQL is written). Browser code is in public/. Migrations are numbered .sql files in migrations/.
+- Tests are *.test.js files in test/, run with node:test. Every test title contains the AC id it proves.
+- Business rules live in src/services/ and know nothing about HTTP. Routes stay thin. Prefer built-in modules; ask before adding any package.
 
 ## Layers
 <!-- Fill in the file or folder for each layer. -->
+- src/routes/ receives the request, src/services/ holds the rules, src/data/ talks to SQLite.
 Requests arrive two ways and both end in the same place:
 
 - HTTP route handler → service → data access → database
@@ -30,7 +32,7 @@ that talks to the database directly is a second, unguarded way into your data: n
 
 ## The model feature
 <!-- Provider, env var, and the call site. -->
-- The provider is named in exactly one file:
+-  The provider is named in exactly one file: `src/services/description.js`
 - The key comes from an environment variable and is never committed or logged.
 - Every call has a timeout and a deterministic fallback, so the app still works when the provider is down or rate-limited.
 - The model's output is re-checked against real data before anything is saved or shown.

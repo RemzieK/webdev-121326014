@@ -23,14 +23,12 @@ Club Events
 - No AI-powered event recommendations
 
 ## Constraints
-- The application must be developed using C# and the .NET framework
+- The backend is Node.js 22 with Express, providing a REST API
 - The frontend must use HTML, CSS and JavaScript
--  The backend must use ASP.NET Core Web API to provide REST endpoints
-- The application must use a relational database with at least three entities and a many-to-many relationship
-- The database must use SQLite Server with Entity Framework Core
-- The backend must expose a REST API for frontend communication
-- Authentication must support passwords and at least one social login provider
-- Passwords must never be stored as readable text, they should be stored as hash
+- The database is SQLite, accessed only from src/data/, with every schema change delivered as a numbered .sql file in migrations/
+- The application uses a relational database with at least three entities and a many-to-many relationship (users, clubs, events, registrations)
+- Authentication supports e-mail and password and Sign in with Google
+- Passwords must never be stored as readable text, only as scrypt hash
 - The application must enforce role-based authorization for students and club owners
 - The UI must contain at least three screens, each handling loading, success, empty and error states
 - The model-powered feature must remain usable through a fallback when the model is unavailable
@@ -38,25 +36,26 @@ Club Events
 
 
 ## The model feature
-- Model:Gemini 2.5 Flash
+- Model: Gemini 3.5 Flash-Lite
 - Input: The club session's name, category, date, location and organizer-provided details. No personal student information.
 - Output: A short, readable description of the club session, shown to the club owner for review before saving.
 - When it fails: If the model is unavailable, slow, rate-limited or produces irrelevant content, the owner can write or edit the description manually. The application never blocks session creation because of an AI failure, and generated descriptions are never saved without owner confirmation.
 
 ## Auth
-- Local: Students and club owners sign in using an e-mail address and password, with passwords securely hashed using ASP.NET Core Identity.
-- Provider: Sign in with Google using Google's OAuth 2.0 authorization-code flow.
-- Linking: A user can link their Google account to an existing account while signed in. The application stores Google's unique account identifier and never creates duplicate accounts when a linked user signs in through either method.
+- Local: Students and club owners sign in with an e-mail address and password. Passwords are stored as a salted scrypt hash; a signed session cookie identifies the user afterwards.
+- Provider: Sign in with Google, using Google's OAuth 2.0 authorization-code flow on the server.
+- Linking: Google's unique account id is stored on the user. A user can link Google while signed in, and a Google sign-in matches an existing account on the e-mail address only when Google marks that address as verified. No duplicate account is ever created for a linked user.
 
 ## MCP tools
 | Tool | What it does | Who may call it |
+| --- | --- | --- |
 | list_upcoming_sessions | Returns published club sessions for a requested week, including dates, times, locations and available places. | Students and club owners |
 | get_session_details | Returns detailed information about a specific club session, including its description, capacity and registration availability. | Students and club owners |
 | list_my_registrations | Returns the authenticated student's registered sessions, including their dates, times and locations. | Students |
 | list_club_registrations | Returns the registered students and their study levels for sessions belonging to the authenticated club owner. | Club owners, for their own clubs only |
 
 ## UI
-- Stack: HTML, CSS and JavaScript for the frontend, ASP.NET Core Web API for the backend, Entity Framework Core for database access and SQLite Server for relational data storage. Visual Studio is the primary development environment.
+- Stack: HTML, CSS and JavaScript for the frontend, served by an Express backend with a REST API, SQLite for relational data.
 - Screens:
      - Sign-in and account registration screen, supporting e-mail/password and Google authentication.
      - Upcoming sessions screen with a shared weekly calendar, club information and available places.
