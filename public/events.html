@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Upcoming Club Sessions</title>
+  <style>
+    body { font-family: sans-serif; max-width: 800px; margin: 40px auto; padding: 0 20px; }
+    .loading { color: #666; }
+    .error { color: red; }
+    .event-card { border: 1px solid #ccc; padding: 15px; margin-bottom: 10px; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <h1>Upcoming Club Sessions</h1>
+  <div id="loading" class="loading">Loading sessions...</div>
+  <div id="error" class="error" style="display: none;">
+    Failed to load sessions. <button id="retry-btn">Retry</button>
+  </div>
+  <div id="empty" style="display: none;">No upcoming sessions published at this time.</div>
+  <div id="events-list"></div>
+
+  <script>
+    async function loadEvents() {
+      const loadingEl = document.getElementById('loading');
+      const errorEl = document.getElementById('error');
+      const emptyEl = document.getElementById('empty');
+      const listEl = document.getElementById('events-list');
+
+      loadingEl.style.display = 'block';
+      errorEl.style.display = 'none';
+      emptyEl.style.display = 'none';
+      listEl.innerHTML = '';
+
+      try {
+        const res = await fetch('/api/events');
+        if (!res.ok) {
+          throw new Error('API failed');
+        }
+        const data = await res.json();
+        loadingEl.style.display = 'none';
+
+        const events = data.events || data;
+        if (!events || events.length === 0) {
+          emptyEl.style.display = 'block';
+          return;
+        }
+
+        events.forEach(ev => {
+          const card = document.createElement('div');
+          card.className = 'event-card';
+          card.innerHTML = `
+            <h3>${ev.name} (${ev.club_name})</h3>
+            <p>Date: ${ev.date} (${ev.day}) at ${ev.time}</p>
+            <p>Room: ${ev.room}</p>
+            <p>Available places: ${ev.available_places} / ${ev.capacity}</p>
+          `;
+          listEl.appendChild(card);
+        });
+      } catch (err) {
+        loadingEl.style.display = 'none';
+        errorEl.style.display = 'block';
+      }
+    }
+
+    document.getElementById('retry-btn').addEventListener('click', loadEvents);
+    loadEvents();
+  </script>
+</body>
+</html>
