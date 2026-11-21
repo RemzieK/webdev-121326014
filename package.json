@@ -1,5 +1,6 @@
 {
   "name": "webdev-121326014",
+  "type": "module",
   "version": "1.0.0",
   "description": "This repository is your workspace for the whole course: Exercise 1 in `mcp-server/`, and your project (Exercises 2–5) in the rest of it. Everything runs in your browser through GitHub Codespaces, so nothing needs to be installed on your laptop.",
   "main": "index.js",
@@ -7,7 +8,8 @@
     "doc": "docs"
   },
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "node --test",
+    "start": "node --env-file=.env src/server.js",
     "mcp": "node mcp-server/server.js"
   },
   "repository": {
@@ -20,5 +22,9 @@
   "bugs": {
     "url": "https://github.com/RemzieK/webdev-121326014/issues"
   },
-  "homepage": "https://github.com/RemzieK/webdev-121326014#readme"
+  "homepage": "https://github.com/RemzieK/webdev-121326014#readme",
+  "dependencies": {
+    "cookie-parser": "^1.4.7",
+    "express": "^5.3.0"
+  }
 }
