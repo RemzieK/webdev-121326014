@@ -5,6 +5,7 @@ import { runMigrations } from './data/db.js';
 import { seedDatabase } from './data/seed.js';
 import { setupAuthRoutes } from './routes/auth.js';
 import { setupEventRoutes } from './routes/events.js';
+import { setupRegistrationRoutes } from './routes/registrations.js';
 
 // Ensure migrations and seeding run at startup synchronously and in correct order
 runMigrations();
@@ -30,6 +31,7 @@ app.use(express.static(path.join(process.cwd(), 'public')));
 // Setup routes
 setupAuthRoutes(app);
 setupEventRoutes(app);
+setupRegistrationRoutes(app);
 
 app.get('/', (req, res) => {
   res.redirect('/login');
