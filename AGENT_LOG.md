@@ -32,3 +32,47 @@ One entry per agent session, newest at the bottom. Be honest: what went wrong is
 - Checkpoints: read the plan and corrected it; read every write prompt; opened the database; curl signed out
 - Went wrong: hardcoded session secret fallback, dropped token expiry, /events.html reachable signed out, UTC date for "today"
 - Changed by hand: fixed each of those; chose Node/Express/SQLite as the stack (an earlier C#/.NET attempt was replaced)
+
+## 2026-12-07 · Exercise 3 plan
+- Goal: a reviewed plan for registering and cancelling sessions, no code
+- Autonomy: the agent works alone within one step of the plan; I read the diff before every commit
+- Checkpoints: plan review before any code, npm test green before each commit, a permission prompt for everything in "Always ask before"
+- Delegated: planning, migration, service, endpoints, authorization, UI, first drafts of tests
+- Went wrong:
+- Changed by hand:
+
+Revised Plan: Slice 2 - Register for and Cancel a Session
+
+  1. Files to Create or Change
+   - Create: migrations/002_registration_unique.sql (UNIQUE(user_id, event_id)).
+   - Create: src/data/registrations.js (SQL queries: insert in BEGIN IMMEDIATE, find by id, find by user/event, count, delete).
+   - Create: src/services/registrations.js (Service with injected now = new Date(), typed errors NotFound, NotAllowed, Conflict, Europe/Sofia deadline rule via Intl.DateTimeFormat).
+   - Create: src/routes/registrations.js (HTTP endpoints POST /api/events/:id/registrations & DELETE /api/registrations/:id, checking !req.user for 401 and mapping service errors).
+   - Create: test/registrations.service.test.js (Unit tests for service logic, written first).
+   - Create: test/registrations.api.test.js (Integration API tests for AC-22 to AC-30, AC-32, including AC-27 401 and 404 for missing registration id on DELETE, with titles starting with AC id).
+   - Create: test/events.ui.test.js (Static test verifying AC-31 in public/events.html).
+   - Change: src/server.js (Mount registration routes).
+   - Change: public/events.html (Add register/cancel UI elements, states, errors, success confirmations).
+
+  2. Migration
+   - migrations/002_registration_unique.sql:
+
+   1   CREATE UNIQUE INDEX IF NOT EXISTS idx_registrations_user_event ON registrations(user_id, event_id);
+
+  3. Endpoints & Status Codes
+   - POST /api/events/:id/registrations: 201 (success), 401 (no user / AC-27), 403 (club owner / AC-32), 404 (missing event / AC-26), 409 (full / AC-23, duplicate / AC-24, closed / AC-25).
+   - DELETE /api/registrations/:id: 204 (success / AC-28), 401 (no user), 403 (other student / AC-29), 404 (missing registration id), 409 (closed / AC-30).
+
+  4. Service Rules & Order
+   - Register: 1. Event exists (404), 2. Student role (403), 3. Deadline (409), 4. Duplicate (409), 5. Capacity & insert in BEGIN IMMEDIATE transaction (409 if full).
+   - Cancel: 1. Find by id (404), 2. Belongs to user (403), 3. Deadline (409), 4. Delete (204).
+   - Deadline: Friday 18:00 (Europe/Sofia) of prior week, calculated using Intl.DateTimeFormat.
+
+  5. Step-by-Step Implementation & Commits
+   1. Step 1 (Migration + Data Layer): Add migrations/002_registration_unique.sql and src/data/registrations.js. Commit.
+   2. Step 2 (Service Tests First): Create test/registrations.service.test.js and observe failing tests. Commit.
+   3. Step 3 (Service Implementation): Implement src/services/registrations.js until service tests pass. Commit.
+   4. Step 4 (Routes + Server + API Tests): Implement src/routes/registrations.js, update src/server.js, and add test/registrations.api.test.js. Commit.
+   5. Step 5 (UI + Static AC-31 Test): Update public/events.html and add test/events.ui.test.js. Commit.
+
+- Changed in review: the first plan had no migration, so I added 002 with a unique index on (user_id, event_id) as the backstop for AC-24. The role and ownership checks were in the routes, so I moved them into the service, which now throws typed errors; the routes only map them to status codes. Cancellation looked up the registration by user and event, which made AC-29 impossible (it would return 404), so I changed it to DELETE /api/registrations/:id. I added an injected clock for the deadline and a transaction for the capacity race. In the second round I added API tests, which the plan had missed, and split the steps so each can be committed on its own. I also removed a coverage step and an edit to SPEC.md that I do by hand.
