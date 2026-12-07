@@ -95,11 +95,34 @@ Club Events
 - [AC-20] A student who opens the upcoming sessions list when the API fails sees an error message and can retry loading the session.
 - [AC-21] A signed-in student sees only events dated today or later.
 
+### Slice 2: register for and cancel a session
+- [AC-22] A signed-in student who registers for an available session gets 201, and one new row appears in registrations.
+- [AC-23] Registering for a full session is refused with 409 "Event is full", and no row is created.
+- [AC-24] Registering twice for the same session is refused with 409, and only one registration exists.
+- [AC-25] Registering after the weekly deadline is refused with 409 "Registration is closed". Registration for the sessions of a week (Monday to Sunday) closes on the Friday at 18:00 (Europe/Sofia) of the week before.
+- [AC-26] Registering for a session that does not exist returns 404.
+- [AC-27] A registration request with no signed-in user returns 401.
+- [AC-28] A student who cancels their own registration before the deadline gets 204, and the row is deleted.
+- [AC-29] A student who cancels another student's registration gets 403, and the row stays.
+- [AC-30] Cancelling after the same deadline is refused with 409, and the registration stays.
+- [AC-31] The upcoming sessions screen lets a student register and cancel, shows a loading state, a readable error (full, closed, already registered) and a confirmation after success.
+- [AC-32] A club owner who tries to register for a session gets 403, and no registration is created.
+
 ## Traceability
 <!-- Filled in from Exercise 3 onward: each AC id, and the test that names it. -->
 | Criterion | Test |
 | --- | --- |
-| AC-1 |  |
+| AC-22 |  |
+| AC-23 |  |
+| AC-24 |  |
+| AC-25 |  |
+| AC-26 |  |
+| AC-27 |  |
+| AC-28 |  |
+| AC-29 |  |
+| AC-30 |  |
+| AC-31 |  |
+| AC-32 |  |
 
 ## Spec vs result
 - Passed: AC-14 (the seeded student signs in and lands on the upcoming sessions list), AC-16 (a wrong password shows "Invalid email or password." and stays on the sign-in page), AC-17 (sessions are ordered by date, then time), AC-18 (with the events table empty the page shows "No upcoming sessions published at this time."), AC-20 (with the server stopped the page shows an error and a Retry button), AC-21 (only events dated today or later are shown).
