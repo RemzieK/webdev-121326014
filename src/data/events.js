@@ -26,3 +26,23 @@ export function findUpcomingEvents(fromDate) {
   `);
   return stmt.all(fromDate);
 }
+
+export function findEventById(id) {
+  const stmt = db.prepare(`
+    SELECT 
+      events.id,
+      events.club_id,
+      events.name,
+      events.date,
+      events.day,
+      events.time,
+      events.room,
+      events.capacity,
+      events.is_published,
+      clubs.name AS club_name
+    FROM events
+    JOIN clubs ON events.club_id = clubs.id
+    WHERE events.id = ?
+  `);
+  return stmt.get(id);
+}
