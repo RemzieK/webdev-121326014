@@ -1,5 +1,17 @@
 import db from './db.js';
 
+export function beginImmediate() {
+  db.exec('BEGIN IMMEDIATE');
+}
+
+export function commit() {
+  db.exec('COMMIT');
+}
+
+export function rollback() {
+  db.exec('ROLLBACK');
+}
+
 export function findRegistrationById(id) {
   const stmt = db.prepare('SELECT * FROM registrations WHERE id = ?');
   return stmt.get(id);
