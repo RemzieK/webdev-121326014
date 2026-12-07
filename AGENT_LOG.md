@@ -25,3 +25,10 @@ One entry per agent session, newest at the bottom. Be honest: what went wrong is
  - Checkpoints: check.mjs showed 12/12 before connecting and /mcp desc to confirm that the vague description was loaded
  - Went wrong: Nothing
  - Changed by hand:I changed the description of find_lecture to “Gets some info about lectures.”, and then restored the good one after the experiment
+
+## 2026-12-07 · Build slice 1
+- Goal: sign-in and the upcoming events list, per SPEC.md slice 1
+- Delegated: plan, migration, seed, sign-in, session middleware, events API and page
+- Checkpoints: read the plan and corrected it; read every write prompt; opened the database; curl signed out
+- Went wrong: hardcoded session secret fallback, dropped token expiry, /events.html reachable signed out, UTC date for "today"
+- Changed by hand: fixed each of those; chose Node/Express/SQLite as the stack (an earlier C#/.NET attempt was replaced)

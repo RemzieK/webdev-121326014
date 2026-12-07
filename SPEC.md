@@ -88,7 +88,7 @@ Club Events
 ### Slice 1: sign-in and the upcoming events list
 - [AC-14] A registered student who signs in with a valid email and password sees the upcoming sessions list.
 - [AC-15] A registered user who signs in with a connected social provider sees the same account associated with their password login.
-- [AC-16] A user who enters an incorrect password sees an error message and remains on the sign-in screen.
+- [AC-16] A user who enters an incorrect password or an unknown e-mail sees the same error message and remains on the sign-in screen.
 - [AC-17] A student who opens the upcoming sessions list sees the available sessions ordered by date and time.
 - [AC-18] A student who opens the upcoming sessions list when no sessions are published sees an empty-state message.
 - [AC-19] A student who opens the upcoming sessions list while sessions are loading sees a loading indicator.
@@ -102,14 +102,8 @@ Club Events
 | AC-1 |  |
 
 ## Spec vs result
-| AC-14 | Passed: signed in as the seeded student and the upcoming events list appeared |
-| AC-15 | Not built: Google linking is not part of slice 1 |
-| AC-16 | Passed: a wrong password showed "Invalid email or password." and I stayed on the sign-in page |
-| AC-17 | Passed: events are ordered by date, then time |
-| AC-18 | Passed: with the Events table empty, the page showed "No upcoming sessions published at this time." |
-| AC-19 | Code only: the loading text is in events.html, but it is too fast to see |
-| AC-20 | Code only: events.html has an error message and a Retry button, but with the app stopped the browser showed a GitHub 404 instead |
-| AC-21 | Added to the spec after this check: the agent first listed past events because no criterion said "upcoming" |
-
-Missed or reinterpreted: the agent served /login.html and /events.html instead of /login and /events.
-Changed: added AC-21 "A signed-in student sees only events dated today or later" to SPEC.md.
+- Passed: AC-14 (the seeded student signs in and lands on the upcoming sessions list), AC-16 (a wrong password shows "Invalid email or password." and stays on the sign-in page), AC-17 (sessions are ordered by date, then time), AC-18 (with the events table empty the page shows "No upcoming sessions published at this time."), AC-20 (with the server stopped the page shows an error and a Retry button), AC-21 (only events dated today or later are shown).
+- Code only: AC-19 (the loading text is in events.html, but it is too fast to see).
+- Not built: AC-15 (social sign-in is a later slice).
+- Missed or reinterpreted: the agent served events.html directly, so it was reachable without signing in until I had it blocked; it also computed "today" in UTC, which can be a day off around midnight.
+- Changed: AC-16 now also covers an unknown e-mail, which must show the same message as a wrong password.

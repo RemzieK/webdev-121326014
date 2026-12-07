@@ -8,3 +8,5 @@ One row per agent session. In Gemini CLI, type `/stats` before you quit and copy
 | 2026-11-04 | Gemini CLI (gemini-3.5-flash-lite) | Not recorded | Not recorded | Not recorded | 0 |
 At the end of the session before finishing some frontend pages the terminal kept flickering, not allowing me to take any action so i needed to end the session and open a new one finishing the task
 | 2026-11-04 | Gemini CLI (gemini-3.5-flash-lite) Finishing prev session|266,411 (211,430 cache reads) | 1,600 |---| 0(free tier) |
+| 2026-11-20 | Gemini CLI (gemini-3.5-flash-lite) | Not recorded | Not recorded | | 0 (free tier) |
+| 2026-12-07 | Gemini CLI (gemini-3.5-flash-lite) | Not recorded | Not recorded | | 0 (free tier) |
