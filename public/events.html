@@ -7,6 +7,7 @@
     body { font-family: sans-serif; max-width: 800px; margin: 40px auto; padding: 0 20px; }
     .loading { color: #666; }
     .error { color: red; }
+    .success { color: green; }
     .event-card { border: 1px solid #ccc; padding: 15px; margin-bottom: 10px; border-radius: 4px; }
   </style>
 </head>
@@ -16,6 +17,8 @@
   <div id="error" class="error" style="display: none;">
     Failed to load sessions. <button id="retry-btn">Retry</button>
   </div>
+  <div id="action-error" class="error" style="display: none;"></div>
+  <div id="success-msg" class="success" style="display: none;"></div>
   <div id="empty" style="display: none;">No upcoming sessions published at this time.</div>
   <div id="events-list"></div>
 
@@ -25,11 +28,13 @@
       const errorEl = document.getElementById('error');
       const emptyEl = document.getElementById('empty');
       const listEl = document.getElementById('events-list');
+      const actionErrorEl = document.getElementById('action-error');
+      const successMsgEl = document.getElementById('success-msg');
 
       loadingEl.style.display = 'block';
       errorEl.style.display = 'none';
       emptyEl.style.display = 'none';
-      listEl.innerHTML = '';
+      listEl.replaceChildren();
 
       try {
         const res = await fetch('/api/events');
@@ -52,12 +57,92 @@
         events.forEach(ev => {
           const card = document.createElement('div');
           card.className = 'event-card';
-          card.innerHTML = `
-            <h3>${ev.name} (${ev.club_name})</h3>
-            <p>Date: ${ev.date} (${ev.day}) at ${ev.time}</p>
-            <p>Room: ${ev.room}</p>
-            <p>Available places: ${ev.available_places} / ${ev.capacity}</p>
-          `;
+
+          const h3 = document.createElement('h3');
+          h3.textContent = ev.name + ' (' + ev.club_name + ')';
+          card.appendChild(h3);
+
+          const p1 = document.createElement('p');
+          p1.textContent = 'Date: ' + ev.date + ' (' + ev.day + ') at ' + ev.time;
+          card.appendChild(p1);
+
+          const p2 = document.createElement('p');
+          p2.textContent = 'Room: ' + ev.room;
+          card.appendChild(p2);
+
+          const p3 = document.createElement('p');
+          p3.textContent = 'Available places: ' + ev.available_places + ' / ' + ev.capacity;
+          card.appendChild(p3);
+
+          const btn = document.createElement('button');
+          if (ev.my_registration_id == null) {
+            btn.textContent = 'Register';
+            btn.addEventListener('click', async () => {
+              btn.disabled = true;
+              const originalText = btn.textContent;
+              btn.textContent = 'Working...';
+              actionErrorEl.style.display = 'none';
+              successMsgEl.style.display = 'none';
+              try {
+                const response = await fetch('/api/events/' + ev.id + '/registrations', {
+                  method: 'POST'
+                });
+                if (response.status === 401) {
+                  window.location.href = '/login';
+                  return;
+                }
+                const result = await response.json().catch(() => ({}));
+                if (!response.ok) {
+                  throw new Error(result.message || 'Registration failed');
+                }
+                successMsgEl.textContent = 'You are registered.';
+                successMsgEl.style.display = 'block';
+                loadEvents();
+              } catch (err) {
+                btn.disabled = false;
+                btn.textContent = originalText;
+                actionErrorEl.textContent = err.message || 'An error occurred';
+                actionErrorEl.style.display = 'block';
+              }
+            });
+          } else {
+            btn.textContent = 'Cancel registration';
+            btn.addEventListener('click', async () => {
+              btn.disabled = true;
+              const originalText = btn.textContent;
+              btn.textContent = 'Working...';
+              actionErrorEl.style.display = 'none';
+              successMsgEl.style.display = 'none';
+              try {
+                const response = await fetch('/api/registrations/' + ev.my_registration_id, {
+                  method: 'DELETE'
+                });
+                if (response.status === 401) {
+                  window.location.href = '/login';
+                  return;
+                }
+                if (response.status === 204) {
+                  successMsgEl.textContent = 'Registration cancelled.';
+                  successMsgEl.style.display = 'block';
+                  loadEvents();
+                  return;
+                }
+                const result = await response.json().catch(() => ({}));
+                if (!response.ok) {
+                  throw new Error(result.message || 'Cancellation failed');
+                }
+                successMsgEl.textContent = 'Registration cancelled.';
+                successMsgEl.style.display = 'block';
+                loadEvents();
+              } catch (err) {
+                btn.disabled = false;
+                btn.textContent = originalText;
+                actionErrorEl.textContent = err.message || 'An error occurred';
+                actionErrorEl.style.display = 'block';
+              }
+            });
+          }
+          card.appendChild(btn);
           listEl.appendChild(card);
         });
       } catch (err) {

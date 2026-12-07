@@ -22,7 +22,7 @@ export function setupEventRoutes(app) {
       return res.status(401).json({ success: false, message: 'Unauthorized' });
     }
     try {
-      const events = getUpcomingEvents();
+      const events = getUpcomingEvents(undefined, req.user.id);
       return res.json({ success: true, events });
     } catch (err) {
       console.error('Error fetching events:', err);
