@@ -96,8 +96,8 @@ test('AC-2 GET /api/events?week=2050-06-06 returns only that week\'s sessions wi
   });
   assert.strictEqual(res.status, 200);
   const data = await res.json();
-  assert.ok(Array.isArray(data));
-  for (const event of data) {
+  assert.strictEqual(data.success, true);
+  for (const event of data.events) {
     assert.strictEqual(event.date, '2050-06-06');
     assert.ok(typeof event.available_places === 'number');
   }
@@ -124,8 +124,9 @@ test('AC-2 GET /api/events/:id gives 200 for a published event, 404 for a missin
   });
   assert.strictEqual(resPub.status, 200);
   const dataPub = await resPub.json();
-  assert.strictEqual(dataPub.id, event1Id);
-  assert.strictEqual(dataPub.password_hash, undefined);
+  assert.strictEqual(dataPub.success, true);
+  assert.strictEqual(dataPub.event.id, event1Id);
+  assert.strictEqual(dataPub.event.password_hash, undefined);
 
   // Unpublished event for student -> 404
   const resUnpubStudent = await fetch(`${baseUrl}/api/events/${unpublishedEventId}`, {
@@ -139,8 +140,9 @@ test('AC-2 GET /api/events/:id gives 200 for a published event, 404 for a missin
   });
   assert.strictEqual(resUnpubOwner.status, 200);
   const dataUnpubOwner = await resUnpubOwner.json();
-  assert.strictEqual(dataUnpubOwner.id, unpublishedEventId);
-  assert.strictEqual(dataUnpubOwner.password_hash, undefined);
+  assert.strictEqual(dataUnpubOwner.success, true);
+  assert.strictEqual(dataUnpubOwner.event.id, unpublishedEventId);
+  assert.strictEqual(dataUnpubOwner.event.password_hash, undefined);
 
   // Missing event -> 404
   const resMissing = await fetch(`${baseUrl}/api/events/99999`, {
@@ -164,9 +166,9 @@ test('AC-9 GET /api/registrations gives 200 with the student\'s own registration
   });
   assert.strictEqual(resRegs.status, 200);
   const dataRegs = await resRegs.json();
-  assert.ok(Array.isArray(dataRegs));
-  assert.ok(dataRegs.length > 0);
-  for (const r of dataRegs) {
+  assert.strictEqual(dataRegs.success, true);
+  assert.ok(dataRegs.registrations.length > 0);
+  for (const r of dataRegs.registrations) {
     assert.ok(typeof r.name === 'string');
     assert.ok(typeof r.date === 'string');
     assert.ok(typeof r.time === 'string');
@@ -198,25 +200,25 @@ test('AC-7 GET /api/club/registrations gives 200 for the owner of the club, 403 
   });
   assert.strictEqual(resClubRegs.status, 200);
   const dataClubRegs = await resClubRegs.json();
-  assert.ok(Array.isArray(dataClubRegs));
+  assert.strictEqual(dataClubRegs.success, true);
 
   // Verify past session has student registrations, 2050 session has registrations []
-  const pastSessionEntry = dataClubRegs.find(e => e.date === '2020-01-06');
+  const pastSessionEntry = dataClubRegs.events.find(e => e.date === '2020-01-06');
   assert.ok(pastSessionEntry);
   assert.ok(pastSessionEntry.registrations.length > 0);
   const studentReg = pastSessionEntry.registrations.find(r => r.email === 'student1@uni.edu');
   assert.ok(studentReg);
   assert.strictEqual(studentReg.study_level, 'Undergraduate');
 
-  const futureSessionEntry = dataClubRegs.find(e => e.date === '2050-06-06' && e.name === 'Session One');
+  const futureSessionEntry = dataClubRegs.events.find(e => e.date === '2050-06-06' && e.name === 'Session One');
   assert.ok(futureSessionEntry);
   assert.deepStrictEqual(futureSessionEntry.registrations, []);
 
   // Second owner's session and student never appear
-  for (const entry of dataClubRegs) {
+  for (const entry of dataClubRegs.events) {
     assert.notStrictEqual(entry.club_name, 'Club Two');
     for (const r of entry.registrations) {
-      assert.notStrictEqual(r.email, 'student2@uni.edu'); // student2 was in club2 past session
+      assert.notStrictEqual(r.email, 'student2@uni.edu');
     }
   }
 
