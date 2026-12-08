@@ -89,13 +89,22 @@ Revised Plan: Slice 2 - Register for and Cancel a Session
 - Tests: the API tests use fixed dates (2030-06-03 for open sessions and 2025-01-06 for closed ones), so the open-session tests will stop working after 2030. The static UI test only checks that strings exist in events.html; it would not have caught the disappearing message.
 - Known limitation I left: the deadline check uses now > deadline, so exactly 18:00:00 is still open.
 - Dependencies: none added. Migration 001 was not edited.
+- Exercise 3, MCP services, step 2: the first version of src/services/sessions.js had four problems I found while reading it: resolveCaller returned the whole users row including password_hash; getSessionDetails showed unpublished sessions to any student who knew the id; the Monday of the week was computed in local time and then converted to UTC, so it depends on the machine time zone; listMyRegistrations and listClubRegistrations returned internal ids (id, registration_id) and a duplicated id field. I asked for one round of fixes and read the second version before allowing it.
+- Step 2: it added getUserByEmail to src/data/users.js, which is a copy of the existing findUserByEmail (same SQL, SELECT *). The plan asked for it, so I kept it, but the service returns only id, email, role and study_level.
+- Step 2: findRegistrationsByEventWithUser also selects id and user_id. They are internal columns; the service returns only email and study_level.
+- Step 2: when one test failed (Session One has two registered students, the test expected one), the agent asked to change the test to match the code. I refused first, had it show the seed and the returned rows, and found the service was right and my expectation was wrong. I replaced the length check by an exact deepStrictEqual on both e-mails and study levels, and committed the test fix separately.
+- Step 2: the only change in src/services/registrations.js is the word export before getDeadlineDate.
+- Tests: the new service and API tests use fixed dates in 2050 for open sessions, so they will stop working after 2050. The last service test (unknown event, unknown e-mail, invalid week) has no AC id because it proves no criterion. AC-19 and AC-20 are proven only by a static string test.
+- Known limits I left: listUpcomingSessions does not check for a missing user (routes return 401 and MCP uses resolveCaller first); getSessionDetails finds ownership by loading all events of the owner; the users table has no name column, so registered students are returned by e-mail and study level.
+- The Gemini API returned "Incomplete JSON segment at the end" twice during a write request and I had to repeat the prompt. No file was written by the failed requests.
 
 ## 2026-12-08 · Exercise 3: remaining spec
-- Goal:
-- Delegated:
-- Checkpoints:
-- Went wrong (session 1, tests for slice 1): the first version of the AC-19 and AC-20 test only checks that strings exist in public/events.html, so it does not prove the loading and error states work. I kept it and recorded it as a static check.
-- Changed by hand: shortened nothing in the tests; I read both new test files before allowing the write.
+- Goal: build what SPEC.md and ex3.mjs still need after slice 2: tests for slice 1, the MCP tools and their services, then the model description feature, sign-in with Google and the owner screens
+- Autonomy: the agent works alone within one step of a reviewed plan; I read every diff before commit
+- Checkpoints: plan review before code, tests first and red before the code, npm test green before each commit, permission prompt for everything in "Always ask before"
+- Delegated: tests, services, routes, MCP tools
+- Went wrong (session 1, tests for slice 1): the first version of the AC-19 and AC-20 test only checks that strings exist in public/events.html, so it does not prove the loading and error states work. I kept it and recorded it as a static check.(session 2, tests for the services): the first test file inserted a name column that the users table does not have, used a deadline date that was wrong by a week in a comment, and had weak checks (an empty list would pass the "other owner" test). I rejected it twice and the third version was good enough to run red; (session 3, services): see the list in "What the agent did that I did not ask for".
+- Changed by hand: shortened nothing in the tests; I read both new test files before allowing the write; (session 2): wrote the exact fixes for the test file (no name column, deadline Friday 2050-06-03 18:00 Europe/Sofia, exact e-mails, another event in another week); (session 3): fixed the service in one round (no password_hash, UTC only, unpublished sessions hidden, no internal ids) and corrected my own wrong test expectation after checking the seed.
 
 ## 2026-12-08 · MCP plan
 - Goal: a reviewed plan for four MCP tools backed by session services, no code
@@ -140,4 +149,7 @@ Revised Plan: Implementing Four MCP Tools, Services, Routes, and Tests
       - Create test/mcp.test.js to spawn mcp-server/server.js as a child process and speak JSON-RPC.
       - Run mcp-server/check.mjs and npm test.
 
-Changed in review:
+    5. Step 5: Documentation
+      - Update mcp-server/README.md. Run mcp-server/check.mjs and npm test.
+
+- Changed in review: the first plan had no ordered steps, so I asked for five steps with the tests first and the check.mjs and npm test run after each. It returned 403 when the registration was still open, which is a state and not a permission, so listClubRegistrations now returns every session of the owner's own clubs and fills the student list only after the deadline has passed, with no 409. It had a resolveUserByEmail that looked like a business rule, so I split it into getUserByEmail (SQL only, src/data) and resolveCaller (service). I defined week as the Monday date YYYY-MM-DD with the current week as the default and 422 for an invalid value. It listed GET /api/events as new, so it now only gets the optional week parameter and keeps its response. I banned the words select, insert, update and delete anywhere in mcp-server/.
