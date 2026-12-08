@@ -89,3 +89,55 @@ Revised Plan: Slice 2 - Register for and Cancel a Session
 - Tests: the API tests use fixed dates (2030-06-03 for open sessions and 2025-01-06 for closed ones), so the open-session tests will stop working after 2030. The static UI test only checks that strings exist in events.html; it would not have caught the disappearing message.
 - Known limitation I left: the deadline check uses now > deadline, so exactly 18:00:00 is still open.
 - Dependencies: none added. Migration 001 was not edited.
+
+## 2026-12-08 · Exercise 3: remaining spec
+- Goal:
+- Delegated:
+- Checkpoints:
+- Went wrong (session 1, tests for slice 1): the first version of the AC-19 and AC-20 test only checks that strings exist in public/events.html, so it does not prove the loading and error states work. I kept it and recorded it as a static check.
+- Changed by hand: shortened nothing in the tests; I read both new test files before allowing the write.
+
+## 2026-12-08 · MCP plan
+- Goal: a reviewed plan for four MCP tools backed by session services, no code
+- Autonomy: the agent works alone within one step; I read every diff before commit
+- Checkpoints: plan review before code, tests first, npm test and mcp-server/check.mjs green before each commit, permission prompt for everything in "Always ask before"
+- Delegated: services, routes, MCP tools, tests
+- Went wrong: the first plan had no ordered steps, returned 403 when registration was still open (that is a state, not a permission), added a business-looking resolveUserByEmail, and listed GET /api/events as new.
+- Changed by hand: asked for ordered steps with tests first, replaced the 403 for AC-7 by returning sessions without students before the deadline, split user lookup into getUserByEmail (data) and resolveCaller (service), defined week as the Monday date with 422 for invalid values, and banned select, insert, update and delete in mcp-server/.
+
+Revised Plan: Implementing Four MCP Tools, Services, Routes, and Tests
+
+  Step-by-Step Implementation & Validation Plan
+  Each step is testable, committable, and followed by running mcp-server/check.mjs and npm test.
+
+   1. Step 1: Service Tests First (Failing)
+      - Create test/sessions.service.test.js containing tests for AC-2, AC-7, and AC-9 (asserting correct service behavior for upcoming sessions, club owner registrations after deadline with student names/study levels, and student
+        personal registrations).
+      - Verify tests fail (RED).
+
+   2. Step 2: Data Helpers and Service Layer (src/services/sessions.js)
+      - Export getDeadlineDate in src/services/registrations.js.
+      - Add getUserByEmail(email) in src/data/users.js (SQL only).
+      - Implement src/services/sessions.js holding all business rules (no HTTP/MCP knowledge):
+        - resolveCaller(email) (throws NotAllowed if unknown email).
+        - listUpcomingSessions(user, week) (week as Monday date YYYY-MM-DD, default current week; invalid week throws validation error mapped to 422).
+        - getSessionDetails(user, eventId) (throws NotFound if missing).
+        - listMyRegistrations(user) (students only; throws NotAllowed otherwise).
+        - listClubRegistrations(user) (club owners only; 403 NotAllowed if not owner; filters to owner's own clubs; sessions with past registration deadline include registered student names and study levels, other sessions return
+          without students).
+      - Run npm test (Service tests pass).
+
+   3. Step 3: Routes and API Tests
+      - Update GET /api/events to accept optional week parameter (keeping existing response and tests).
+      - Add routes for GET /api/events/:id, GET /api/registrations, and GET /api/club/registrations with 401 checks and error mapping (NotFound -> 404, NotAllowed -> 403, validation error -> 422, Conflict -> 409).
+      - Create API test files (test/sessions.api.test.js) verifying HTTP status codes (200, 401, 403, 404, 422).
+      - Run npm test.
+
+   4. Step 4: MCP Tools and test/mcp.test.js
+      - Update mcp-server/server.js (CommonJS, lazy dynamic import of services on first tools/call, caller resolution via resolveCaller from MCP_USER_EMAIL).
+      - Implement four tools: list_upcoming_sessions, get_session_details, list_my_registrations, list_club_registrations.
+      - Ensure no identifier or comment in mcp-server/ contains select, insert, update, or delete (case-insensitive check).
+      - Create test/mcp.test.js to spawn mcp-server/server.js as a child process and speak JSON-RPC.
+      - Run mcp-server/check.mjs and npm test.
+
+Changed in review:
