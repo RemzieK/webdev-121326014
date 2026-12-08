@@ -38,8 +38,8 @@ One entry per agent session, newest at the bottom. Be honest: what went wrong is
 - Autonomy: the agent works alone within one step of the plan; I read the diff before every commit
 - Checkpoints: plan review before any code, npm test green before each commit, a permission prompt for everything in "Always ask before"
 - Delegated: planning, migration, service, endpoints, authorization, UI, first drafts of tests
-- Went wrong:
-- Changed by hand:
+- Went wrong: the first plan had no migration, put the 403 checks in the routes and cancelled by user and event (which made AC-29 impossible). During the build the agent put the duplicate and capacity rules into the data layer, used a wrong column name (created_at) in a test, tried to rewrite the server start-up condition in server.js, and tried to run git restore on my USAGE.md. The confirmation message disappeared right after it was shown, and no test caught it. My first two attempts to prove that the tests bite failed for the wrong reason (I commented out too much, so the code crashed instead of the rules failing).
+- Changed by hand: reviewed the plan in two rounds (see "Changed in review"), refused the data-layer rules and asked for three small transaction helpers instead, refused the server.js and USAGE.md edits, had the success-message fix applied, and repeated the "tests bite" check by commenting out only the rule checks (10 tests failed with assertion errors, then 30 passed after git restore). Wrote the architecture note and checked the status codes with curl myself.
 
 Revised Plan: Slice 2 - Register for and Cancel a Session
 
@@ -76,3 +76,16 @@ Revised Plan: Slice 2 - Register for and Cancel a Session
    5. Step 5 (UI + Static AC-31 Test): Update public/events.html and add test/events.ui.test.js. Commit.
 
 - Changed in review: the first plan had no migration, so I added 002 with a unique index on (user_id, event_id) as the backstop for AC-24. The role and ownership checks were in the routes, so I moved them into the service, which now throws typed errors; the routes only map them to status codes. Cancellation looked up the registration by user and event, which made AC-29 impossible (it would return 404), so I changed it to DELETE /api/registrations/:id. I added an injected clock for the deadline and a transaction for the capacity race. In the second round I added API tests, which the plan had missed, and split the steps so each can be committed on its own. I also removed a coverage step and an edit to SPEC.md that I do by hand.
+
+## What the agent did that I did not ask for
+- Step 1: added findEventById to src/data/events.js. I allowed this in the prompt ("if it does not exist"), and I kept it.
+- Step 3: wrote registerWithCapacityTransaction in src/data/registrations.js, with the duplicate check, the capacity check and custom error codes. These are business rules, so I refused it and asked for beginImmediate, commit and rollback only; the rules now live in src/services/registrations.js.
+- Step 4: the first API test inserted into a column called created_at; the real column is registered_at. I had it fixed.
+- Step 4: it edited src/server.js to start listening only when process.argv[1] matches the file. The existing NODE_ENV check already did the job, so I refused the edit; server.js has only the import and the setupRegistrationRoutes(app) line.
+- Step 4: it ran npm test before writing anything, which I had not asked for. It was harmless and I allowed it once.
+- Step 4: it asked to run git restore USAGE.md, which would have deleted my own rows. I refused.
+- Step 5: it touched src/data/events.js, src/services/events.js and src/routes/events.js to pass my_registration_id to the page. I asked for this in the prompt and read the diffs before allowing each one.
+- Step 5: it hid the success message inside loadEvents, so the confirmation was never visible. I found it in the browser and had it fixed.
+- Tests: the API tests use fixed dates (2030-06-03 for open sessions and 2025-01-06 for closed ones), so the open-session tests will stop working after 2030. The static UI test only checks that strings exist in events.html; it would not have caught the disappearing message.
+- Known limitation I left: the deadline check uses now > deadline, so exactly 18:00:00 is still open.
+- Dependencies: none added. Migration 001 was not edited.

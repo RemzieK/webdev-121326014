@@ -10,3 +10,8 @@ At the end of the session before finishing some frontend pages the terminal kept
 | 2026-11-04 | Gemini CLI (gemini-3.5-flash-lite) Finishing prev session|266,411 (211,430 cache reads) | 1,600 |---| 0(free tier) |
 | 2026-11-20 | Gemini CLI (gemini-3.5-flash-lite) | Not recorded | Not recorded | | 0 (free tier) |
 | 2026-12-07 | Gemini CLI (gemini-3.5-flash-lite) | Not recorded | Not recorded | | 0 (free tier) |
+| 2026-12-07 | Gemini CLI (gemini-3.5-flash-lite) Step 1 from the plan | 678,424 | 5,763 (588,374 cache reads) | | 0 (free tier) |
+| 2026-12-07 | Gemini CLI (gemini-3.5-flash-lite) Step 2 from the plan | 391,326 | 5,010 (326,832 cache reads) | | 0 (free tier) |
+| 2026-12-07 | Gemini CLI (gemini-3.5-flash-lite) Step 3 from the plan | 293,494 | 3,029 (237,790 cache reads) | | 0 (free tier) |
+| 2026-12-07 | Gemini CLI (gemini-3.5-flash-lite) Step 4 from the plan | 946,328 | 9,161 (819,370 cache reads) | | 0 (free tier) |
+| 2026-12-07 | Gemini CLI (gemini-3.5-flash-lite) Step 5 from the plan | 575,310 | 4,426 (504,114 cache reads) | | 0 (free tier) |

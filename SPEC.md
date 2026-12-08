@@ -67,8 +67,13 @@ Club Events
 - Students and club owners see different screens and actions according to their permissions.
 
 ## Architecture
-<!-- Exercise 3. One request traced through every layer, naming the file for each one,
-     plus one place where your own code does not match this layering. -->
+- This note follows one request: a student presses "Register" on the upcoming sessions page.
+- **Browser.** `public/events.html` is the view. `loadEvents()` calls `GET /api/events` and renders the result into the DOM: each event card is built with `createElement` and `textContent`, and `my_registration_id` decides whether the card shows "Register" or "Cancel registration". The REST call is made inside the button's click handler: `fetch('/api/events/' + ev.id + '/registrations', { method: 'POST' })` (or `DELETE /api/registrations/:id`). The handler disables the button, shows "Working...", then shows the confirmation or the `message` from the response, and reloads the list. A 401 redirects to `/login`.
+- **Route.** `src/routes/registrations.js` (`setupRegistrationRoutes`, mounted in `src/server.js`) receives the request. It checks `!req.user` and returns 401 before any rule runs, validates that the id is a positive integer (404 otherwise), calls the service with `req.user.id` and `new Date()`, and maps errors: `NotFound` to 404, `NotAllowed` to 403, `Conflict` to 409, anything else to 500. It holds no business rule.
+- **Service.** `src/services/registrations.js` holds every rule and knows nothing about HTTP. `registerForSession(userId, eventId, now)` checks in this order: the event exists, the user is a student, the Friday 18:00 (Europe/Sofia) deadline of the previous week (`getDeadlineDate`, using `Intl.DateTimeFormat`), no duplicate, and free capacity. The duplicate and capacity checks and the insert run inside one `BEGIN IMMEDIATE` transaction, with `rollback()` in the `catch`. `cancelRegistration(userId, registrationId, now)` checks that the registration exists, belongs to the caller and is before the deadline. The service throws `NotFound`, `NotAllowed` and `Conflict`.
+- **Data.** `src/data/registrations.js` is the only place with SQL for registrations: `findRegistrationById`, `findRegistrationByUserAndEvent`, `countRegistrationsForEvent`, `insertRegistration`, `deleteRegistrationById`, and the transaction helpers `beginImmediate`, `commit` and `rollback`. `src/data/events.js` provides `findEventById` and `findUpcomingEvents`, which also returns `my_registration_id` for the signed-in user. Migration `migrations/002_registration_unique.sql` adds a unique index on `(user_id, event_id)` as a backstop for the duplicate rule.
+- **What crosses the boundary.** Success is `201 { id }` for registering and `204` with no body for cancelling. Errors are `{ success: false, message }` with the status above.
+- **Where the code does not match the layering.** The `!req.user` check is repeated by hand in each route handler instead of living in one middleware, so a new route could forget it. I left it because there are only two registration routes and each is covered by a 401 test (AC-27), but a shared `requireUser` middleware would be cleaner.
 
 ## Acceptance criteria
 - [AC-1] A club owner who creates a club session sees it appear in the shared calendar, and a new row is saved in events.
@@ -112,17 +117,17 @@ Club Events
 <!-- Filled in from Exercise 3 onward: each AC id, and the test that names it. -->
 | Criterion | Test |
 | --- | --- |
-| AC-22 |  |
-| AC-23 |  |
-| AC-24 |  |
-| AC-25 |  |
-| AC-26 |  |
-| AC-27 |  |
-| AC-28 |  |
-| AC-29 |  |
-| AC-30 |  |
-| AC-31 |  |
-| AC-32 |  |
+| AC-22 | test/registrations.service.test.js, test/registrations.api.test.js |
+| AC-23 | test/registrations.service.test.js, test/registrations.api.test.js |
+| AC-24 | test/registrations.service.test.js, test/registrations.api.test.js |
+| AC-25 | test/registrations.service.test.js, test/registrations.api.test.js |
+| AC-26 | test/registrations.service.test.js, test/registrations.api.test.js |
+| AC-27 | test/registrations.api.test.js |
+| AC-28 | test/registrations.service.test.js, test/registrations.api.test.js |
+| AC-29 | test/registrations.service.test.js, test/registrations.api.test.js |
+| AC-30 | test/registrations.service.test.js, test/registrations.api.test.js |
+| AC-31 | test/events.ui.test.js |
+| AC-32 | test/registrations.service.test.js, test/registrations.api.test.js |
 
 ## Spec vs result
 - Passed: AC-14 (the seeded student signs in and lands on the upcoming sessions list), AC-16 (a wrong password shows "Invalid email or password." and stays on the sign-in page), AC-17 (sessions are ordered by date, then time), AC-18 (with the events table empty the page shows "No upcoming sessions published at this time."), AC-20 (with the server stopped the page shows an error and a Retry button), AC-21 (only events dated today or later are shown).
