@@ -74,7 +74,7 @@ async function login(email, password = 'password123') {
   return cookie;
 }
 
-test('AC-22 201 and one row', async () => {
+test('AC-22 AC-3 201 and one row', async () => {
   const { student1Id, openEventId } = seedTestData();
   const cookie = await login('student1@uni.edu');
 
@@ -90,7 +90,7 @@ test('AC-22 201 and one row', async () => {
   assert.strictEqual(count, 1);
 });
 
-test('AC-23 full gives 409 "Event is full" and no row', async () => {
+test('AC-23 AC-4 full gives 409 "Event is full" and no row', async () => {
   const { student1Id, student2Id, fullEventId } = seedTestData();
   const cookie1 = await login('student1@uni.edu');
   const cookie2 = await login('student2@uni.edu');
@@ -113,7 +113,7 @@ test('AC-23 full gives 409 "Event is full" and no row', async () => {
   assert.strictEqual(count, 1);
 });
 
-test('AC-24 duplicate gives 409 and one row', async () => {
+test('AC-24 AC-6 duplicate gives 409 and one row', async () => {
   const { student1Id, openEventId } = seedTestData();
   const cookie = await login('student1@uni.edu');
 
@@ -134,7 +134,7 @@ test('AC-24 duplicate gives 409 and one row', async () => {
   assert.strictEqual(count, 1);
 });
 
-test('AC-25 closed gives 409 "Registration is closed"', async () => {
+test('AC-25 AC-13 closed gives 409 "Registration is closed"', async () => {
   const { student1Id, closedEventId } = seedTestData();
   const cookie = await login('student1@uni.edu');
 
@@ -171,7 +171,7 @@ test('AC-27 no session gives 401 and no row', async () => {
   assert.strictEqual(count, 0);
 });
 
-test('AC-28 own cancel gives 204 and the row is deleted', async () => {
+test('AC-28 AC-5 own cancel gives 204 and the row is deleted', async () => {
   const { student1Id, openEventId } = seedTestData();
   const cookie = await login('student1@uni.edu');
 

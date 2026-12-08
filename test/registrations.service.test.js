@@ -44,7 +44,7 @@ function seedTestData() {
   return { student1Id, student2Id, ownerId, clubId, eventId, fullEventId };
 }
 
-test('AC-22 success creates one row', async () => {
+test('AC-22 AC-3 success creates one row', async () => {
   const { student1Id, eventId } = seedTestData();
   const now = new Date('2026-12-10T12:00:00Z');
   
@@ -55,7 +55,7 @@ test('AC-22 success creates one row', async () => {
   assert.strictEqual(count, 1);
 });
 
-test('AC-23 full session refused with Conflict and no row', async () => {
+test('AC-23 AC-4 full session refused with Conflict and no row', async () => {
   const { student1Id, student2Id, fullEventId } = seedTestData();
   const now = new Date('2026-12-10T12:00:00Z');
 
@@ -71,7 +71,7 @@ test('AC-23 full session refused with Conflict and no row', async () => {
   assert.strictEqual(count, 1);
 });
 
-test('AC-24 duplicate refused with Conflict and one row', async () => {
+test('AC-24 AC-6 duplicate refused with Conflict and one row', async () => {
   const { student1Id, eventId } = seedTestData();
   const now = new Date('2026-12-10T12:00:00Z');
 
@@ -86,7 +86,7 @@ test('AC-24 duplicate refused with Conflict and one row', async () => {
   assert.strictEqual(count, 1);
 });
 
-test('AC-25 after Friday 18:00 Europe/Sofia of the previous week refused with Conflict', async () => {
+test('AC-25 AC-13 after Friday 18:00 Europe/Sofia of the previous week refused with Conflict', async () => {
   const { student1Id, student2Id, eventId } = seedTestData();
   // Event date is 2026-12-14 (Monday).
   // Prior week Friday 18:00 Europe/Sofia (UTC+2 in Dec: 18:00 local = 16:00 UTC).
@@ -113,7 +113,7 @@ test('AC-26 missing event gives NotFound', async () => {
   );
 });
 
-test('AC-28 own cancel before deadline deletes the row', async () => {
+test('AC-28 AC-5 own cancel before deadline deletes the row', async () => {
   const { student1Id, eventId } = seedTestData();
   const now = new Date('2026-12-10T12:00:00Z');
 
