@@ -95,10 +95,12 @@ test('AC-7 club owner gets names and study levels only for sessions whose deadli
   const regsAfter = await listClubRegistrations(owner, afterNow);
   const sessionOneRegs = regsAfter.find(s => s.event_id === seed.event1Id || s.id === seed.event1Id || s.name === 'Session One');
   assert.ok(sessionOneRegs);
-  // Session One must have exactly one registration with email student1@uni.edu and study_level Undergraduate (or check registered students)
-  assert.strictEqual(sessionOneRegs.registrations.length, 1);
-  assert.strictEqual(sessionOneRegs.registrations[0].email, 'student1@uni.edu');
-  assert.strictEqual(sessionOneRegs.registrations[0].study_level, 'Undergraduate');
+  const sortedRegs = [...sessionOneRegs.registrations].sort((a, b) => a.email.localeCompare(b.email));
+  const expectedRegs = [
+    { email: 'student1@uni.edu', study_level: 'Undergraduate' },
+    { email: 'student2@uni.edu', study_level: 'Graduate' }
+  ].sort((a, b) => a.email.localeCompare(b.email));
+  assert.deepStrictEqual(sortedRegs, expectedRegs);
 });
 
 test('AC-7 club owner never sees registrations of another owner\'s club', async () => {
