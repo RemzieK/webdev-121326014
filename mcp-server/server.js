@@ -1,6 +1,7 @@
 const readline = require('readline');
 const fs = require('fs');
 const path = require('path');
+const { pathToFileURL } = require('url');
 
 const lectures = JSON.parse(fs.readFileSync(path.join(__dirname, 'lectures.json'), 'utf8'));
 
@@ -9,6 +10,14 @@ function textResult(id, text, isError){
         jsonrpc: '2.0',
         id: id,
         result: {content: [{type: "text", text: text}], "isError": isError }};
+}
+
+let sessionsService = null;
+async function getSessionsService() {
+    if (!sessionsService) {
+        sessionsService = await import(pathToFileURL(path.join(__dirname, '../src/services/sessions.js')).href);
+    }
+    return sessionsService;
 }
 
 const tools = [
@@ -25,6 +34,24 @@ const tools = [
         name: 'count_lectures',
         description: 'Counts the total number of lectures available. Use when someone wants to know how many lectures are there in total. Returns an integer for the total number of lectures',
         inputSchema: {type: 'object', properties: {}},
+    },
+    {
+        name: 'list_upcoming_sessions',
+        description: 'Returns published club sessions for a requested week including dates, times, locations and available places. Callable by students and club owners.',
+        inputSchema: {
+            type: 'object',
+            properties: { week: { type: 'string', description: 'Monday date YYYY-MM-DD' } },
+        },
+    },
+    {
+        name: 'list_my_registrations',
+        description: 'Returns the authenticated student registered sessions including dates, times and locations. Callable by students only.',
+        inputSchema: { type: 'object', properties: {} },
+    },
+    {
+        name: 'list_club_registrations',
+        description: 'Returns registered students and study levels for sessions belonging to the club owner. Callable by club owners only.',
+        inputSchema: { type: 'object', properties: {} },
     }
 ];
 
@@ -32,7 +59,7 @@ function send(reply){
     process.stdout.write(JSON.stringify(reply) + '\n');
 };
 
-function handle(msg){
+async function handle(msg){
     switch(msg.method){
         case 'initialize':
             return {
@@ -61,6 +88,29 @@ function handle(msg){
             if(name === 'count_lectures'){
                 return textResult(msg.id, 'Total lectures: ' + lectures.length, false);
             }
+            if(name === 'list_upcoming_sessions' || name === 'list_my_registrations' || name === 'list_club_registrations'){
+                try {
+                    const svc = await getSessionsService();
+                    const caller = svc.resolveCaller(process.env.MCP_USER_EMAIL);
+                    if(name === 'list_upcoming_sessions'){
+                        const res = svc.listUpcomingSessions(caller, args.week);
+                        return textResult(msg.id, JSON.stringify(res), false);
+                    }
+                    if(name === 'list_my_registrations'){
+                        const res = svc.listMyRegistrations(caller);
+                        return textResult(msg.id, JSON.stringify(res), false);
+                    }
+                    if(name === 'list_club_registrations'){
+                        const res = svc.listClubRegistrations(caller);
+                        return textResult(msg.id, JSON.stringify(res), false);
+                    }
+                } catch(err) {
+                    if(err.name === 'NotFound' || err.name === 'NotAllowed' || err.name === 'Validation'){
+                        return textResult(msg.id, err.message, true);
+                    }
+                    return textResult(msg.id, 'Internal error', true);
+                }
+            }
             return {jsonrpc: '2.0', id: msg.id, error: {code: -32602, message: 'Unknown tool: ' + name}};
         default:
             if(msg.id !== undefined){
@@ -72,8 +122,13 @@ function handle(msg){
 
 const rl = readline.createInterface({input:process.stdin});
 
-rl.on('line', (line) =>{
+rl.on('line', async (line) =>{
     console.error('got: ' + line);
-    const reply = handle(JSON.parse(line));
-    if(reply) send(reply);
+    try {
+        const msg = JSON.parse(line);
+        const reply = await handle(msg);
+        if(reply) send(reply);
+    } catch(err) {
+        console.error('parse error: ' + err.message);
+    }
 });
