@@ -32,7 +32,7 @@ export class Conflict extends Error {
   }
 }
 
-function getDeadlineDate(eventDateStr) {
+export function getDeadlineDate(eventDateStr) {
   // eventDateStr is YYYY-MM-DD
   const [y, m, d] = eventDateStr.split('-').map(Number);
   const sampleDate = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
