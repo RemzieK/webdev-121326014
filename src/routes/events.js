@@ -1,6 +1,7 @@
 import path from 'node:path';
 import fs from 'node:fs';
 import { getUpcomingEvents } from '../services/events.js';
+import { listUpcomingSessions, Validation } from '../services/sessions.js';
 import { sessionMiddleware } from '../middleware/auth.js';
 
 export function setupEventRoutes(app) {
@@ -22,9 +23,14 @@ export function setupEventRoutes(app) {
       return res.status(401).json({ success: false, message: 'Unauthorized' });
     }
     try {
-      const events = getUpcomingEvents(undefined, req.user.id);
+      const events = req.query.week
+        ? listUpcomingSessions(req.user, req.query.week)
+        : getUpcomingEvents(undefined, req.user.id);
       return res.json({ success: true, events });
     } catch (err) {
+      if (err instanceof Validation) {
+        return res.status(422).json({ success: false, message: err.message });
+      }
       console.error('Error fetching events:', err);
       return res.status(500).json({ success: false, message: 'Internal server error' });
     }
