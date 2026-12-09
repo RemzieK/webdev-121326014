@@ -1,4 +1,7 @@
 import db from './db.js';
+import { countRegistrationsForEvent } from './registrations.js';
+
+export { countRegistrationsForEvent };
 
 export function findUpcomingEvents(fromDate, userId = null) {
   const stmt = db.prepare(`
@@ -12,6 +15,7 @@ export function findUpcomingEvents(fromDate, userId = null) {
       events.room,
       events.capacity,
       events.is_published,
+      events.description,
       clubs.name AS club_name,
       COALESCE(r.registration_count, 0) AS registration_count,
       my_reg.id AS my_registration_id
@@ -41,6 +45,7 @@ export function findEventById(id) {
       events.room,
       events.capacity,
       events.is_published,
+      events.description,
       clubs.name AS club_name
     FROM events
     JOIN clubs ON events.club_id = clubs.id
@@ -61,6 +66,7 @@ export function findEventsForWeek(mondayStr, sundayStr, userId = null) {
       events.room,
       events.capacity,
       events.is_published,
+      events.description,
       clubs.name AS club_name,
       COALESCE(r.registration_count, 0) AS registration_count,
       my_reg.id AS my_registration_id
@@ -90,6 +96,7 @@ export function findEventsByClubOwner(ownerId) {
       events.room,
       events.capacity,
       events.is_published,
+      events.description,
       clubs.name AS club_name
     FROM events
     JOIN clubs ON events.club_id = clubs.id
@@ -97,4 +104,47 @@ export function findEventsByClubOwner(ownerId) {
     ORDER BY events.date ASC, events.time ASC
   `);
   return stmt.all(ownerId);
+}
+
+export function findClubById(clubId) {
+  const stmt = db.prepare('SELECT id, name, owner_id FROM clubs WHERE id = ?');
+  return stmt.get(clubId);
+}
+
+export function insertEvent({ club_id, name, date, day, time, room, capacity, is_published = 1, description = null }) {
+  const stmt = db.prepare(`
+    INSERT INTO events (club_id, name, date, day, time, room, capacity, is_published, description)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  const result = stmt.run(club_id, name, date, day, time, room, capacity, is_published, description);
+  return result.lastInsertRowid;
+}
+
+export function updateEvent(eventId, fields) {
+  const allowed = ['name', 'date', 'day', 'time', 'room', 'capacity', 'description'];
+  const sets = [];
+  const values = [];
+
+  for (const key of allowed) {
+    if (fields[key] !== undefined) {
+      sets.push(`${key} = ?`);
+      values.push(fields[key]);
+    }
+  }
+
+  if (sets.length === 0) {
+    return false;
+  }
+
+  values.push(eventId);
+  const sql = `UPDATE events SET ${sets.join(', ')} WHERE id = ?`;
+  const stmt = db.prepare(sql);
+  const result = stmt.run(...values);
+  return result.changes > 0;
+}
+
+export function setEventPublished(eventId, isPublished) {
+  const stmt = db.prepare('UPDATE events SET is_published = ? WHERE id = ?');
+  const result = stmt.run(isPublished, eventId);
+  return result.changes > 0;
 }
