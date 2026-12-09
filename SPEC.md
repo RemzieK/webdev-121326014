@@ -74,6 +74,7 @@ Club Events
 - **Data.** `src/data/registrations.js` is the only place with SQL for registrations: `findRegistrationById`, `findRegistrationByUserAndEvent`, `countRegistrationsForEvent`, `insertRegistration`, `deleteRegistrationById`, and the transaction helpers `beginImmediate`, `commit` and `rollback`. `src/data/events.js` provides `findEventById` and `findUpcomingEvents`, which also returns `my_registration_id` for the signed-in user. Migration `migrations/002_registration_unique.sql` adds a unique index on `(user_id, event_id)` as a backstop for the duplicate rule.
 - **What crosses the boundary.** Success is `201 { id }` for registering and `204` with no body for cancelling. Errors are `{ success: false, message }` with the status above.
 - **Where the code does not match the layering.** The `!req.user` check is repeated by hand in each route handler instead of living in one middleware, so a new route could forget it. I left it because there are only two registration routes and each is covered by a 401 test (AC-27), but a shared `requireUser` middleware would be cleaner.
+- **MCP.** The tools in `mcp-server/server.js` do not go through the routes. They load `src/services/sessions.js` with a lazy `import()`, resolve the caller from `MCP_USER_EMAIL` with `resolveCaller`, and call the same service functions the HTTP routes call, so they hit the same rules and the same errors. They contain no SQL.
 
 ## Acceptance criteria
 - [AC-1] A club owner who creates a club session sees it appear in the shared calendar, and a new row is saved in events.
@@ -117,10 +118,21 @@ Club Events
 <!-- Filled in from Exercise 3 onward: each AC id, and the test that names it. -->
 | Criterion | Test |
 | --- | --- |
-| AC-2 | test/sessions.service.test.js, test/sessions.api.test.js |
-| AC-7 | test/sessions.service.test.js, test/sessions.api.test.js |
-| AC-9 | test/sessions.service.test.js, test/sessions.api.test.js |
+| AC-1 | test/ownerSessions.service.test.js, test/ownerSessions.api.test.js |
+| AC-2 | test/sessions.service.test.js, test/sessions.api.test.js, test/mcp.test.js |
+| AC-3 | test/registrations.service.test.js, test/registrations.api.test.js |
+| AC-4 | test/registrations.service.test.js, test/registrations.api.test.js |
+| AC-5 | test/registrations.service.test.js, test/registrations.api.test.js |
+| AC-6 | test/registrations.service.test.js, test/registrations.api.test.js |
+| AC-7 | test/sessions.service.test.js, test/sessions.api.test.js, test/mcp.test.js |
+| AC-8 | test/ownerSessions.service.test.js, test/ownerSessions.api.test.js |
+| AC-9 | test/sessions.service.test.js, test/sessions.api.test.js, test/mcp.test.js |
+| AC-10 | test/ownerSessions.service.test.js, test/ownerSessions.api.test.js |
+| AC-11 | test/google.service.test.js, test/google.api.test.js |
+| AC-12 | test/description.test.js, test/ownerSessions.service.test.js |
+| AC-13 | test/registrations.service.test.js, test/registrations.api.test.js |
 | AC-14 | test/auth.api.test.js |
+| AC-15 | test/google.service.test.js, test/google.api.test.js |
 | AC-16 | test/auth.api.test.js |
 | AC-17 | test/events.api.test.js |
 | AC-18 | test/events.api.test.js |
@@ -136,12 +148,12 @@ Club Events
 | AC-28 | test/registrations.service.test.js, test/registrations.api.test.js |
 | AC-29 | test/registrations.service.test.js, test/registrations.api.test.js |
 | AC-30 | test/registrations.service.test.js, test/registrations.api.test.js |
-| AC-31 | test/events.ui.test.js |
+| AC-31 | test/events.ui.test.js (static string check only) |
 | AC-32 | test/registrations.service.test.js, test/registrations.api.test.js |
 
 ## Spec vs result
-- Passed: AC-14 (the seeded student signs in and lands on the upcoming sessions list), AC-16 (a wrong password shows "Invalid email or password." and stays on the sign-in page), AC-17 (sessions are ordered by date, then time), AC-18 (with the events table empty the page shows "No upcoming sessions published at this time."),AC-21 (only events dated today or later are shown).
+- Passed: every criterion in the Traceability table has an automated test that names it.
 - Code only: AC-19 and AC-20 are proven only by a static test that looks for the loading text, the error text and the Retry button in public/events.html. The error state was also checked by hand (events table renamed, Retry clicked). The loading state is too fast to see.
-- Not built: AC-15 (social sign-in is a later slice).
-- Missed or reinterpreted: the agent served events.html directly, so it was reachable without signing in until I had it blocked; it also computed "today" in UTC, which can be a day off around midnight.
-- Changed: AC-16 now also covers an unknown e-mail, which must show the same message as a wrong password.
+- Not built: PKCE for Google sign-in (state is implemented, PKCE is deferred). Linking Google while already signed in is not built; linking happens on sign-in by verified e-mail.
+- Missed or reinterpreted: the agent served events.html directly, so it was reachable without signing in until I had it blocked; it also computed "today" in UTC, which can be a day off around midnight (slice 1).
+- Changed: AC-16 also covers an unknown e-mail (same message as a wrong password).

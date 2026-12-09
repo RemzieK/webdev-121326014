@@ -77,26 +77,6 @@ Revised Plan: Slice 2 - Register for and Cancel a Session
 
 - Changed in review: the first plan had no migration, so I added 002 with a unique index on (user_id, event_id) as the backstop for AC-24. The role and ownership checks were in the routes, so I moved them into the service, which now throws typed errors; the routes only map them to status codes. Cancellation looked up the registration by user and event, which made AC-29 impossible (it would return 404), so I changed it to DELETE /api/registrations/:id. I added an injected clock for the deadline and a transaction for the capacity race. In the second round I added API tests, which the plan had missed, and split the steps so each can be committed on its own. I also removed a coverage step and an edit to SPEC.md that I do by hand.
 
-## What the agent did that I did not ask for
-- Step 1: added findEventById to src/data/events.js. I allowed this in the prompt ("if it does not exist"), and I kept it.
-- Step 3: wrote registerWithCapacityTransaction in src/data/registrations.js, with the duplicate check, the capacity check and custom error codes. These are business rules, so I refused it and asked for beginImmediate, commit and rollback only; the rules now live in src/services/registrations.js.
-- Step 4: the first API test inserted into a column called created_at; the real column is registered_at. I had it fixed.
-- Step 4: it edited src/server.js to start listening only when process.argv[1] matches the file. The existing NODE_ENV check already did the job, so I refused the edit; server.js has only the import and the setupRegistrationRoutes(app) line.
-- Step 4: it ran npm test before writing anything, which I had not asked for. It was harmless and I allowed it once.
-- Step 4: it asked to run git restore USAGE.md, which would have deleted my own rows. I refused.
-- Step 5: it touched src/data/events.js, src/services/events.js and src/routes/events.js to pass my_registration_id to the page. I asked for this in the prompt and read the diffs before allowing each one.
-- Step 5: it hid the success message inside loadEvents, so the confirmation was never visible. I found it in the browser and had it fixed.
-- Tests: the API tests use fixed dates (2030-06-03 for open sessions and 2025-01-06 for closed ones), so the open-session tests will stop working after 2030. The static UI test only checks that strings exist in events.html; it would not have caught the disappearing message.
-- Known limitation I left: the deadline check uses now > deadline, so exactly 18:00:00 is still open.
-- Dependencies: none added. Migration 001 was not edited.
-- Exercise 3, MCP services, step 2: the first version of src/services/sessions.js had four problems I found while reading it: resolveCaller returned the whole users row including password_hash; getSessionDetails showed unpublished sessions to any student who knew the id; the Monday of the week was computed in local time and then converted to UTC, so it depends on the machine time zone; listMyRegistrations and listClubRegistrations returned internal ids (id, registration_id) and a duplicated id field. I asked for one round of fixes and read the second version before allowing it.
-- Step 2: it added getUserByEmail to src/data/users.js, which is a copy of the existing findUserByEmail (same SQL, SELECT *). The plan asked for it, so I kept it, but the service returns only id, email, role and study_level.
-- Step 2: findRegistrationsByEventWithUser also selects id and user_id. They are internal columns; the service returns only email and study_level.
-- Step 2: when one test failed (Session One has two registered students, the test expected one), the agent asked to change the test to match the code. I refused first, had it show the seed and the returned rows, and found the service was right and my expectation was wrong. I replaced the length check by an exact deepStrictEqual on both e-mails and study levels, and committed the test fix separately.
-- Step 2: the only change in src/services/registrations.js is the word export before getDeadlineDate.
-- Tests: the new service and API tests use fixed dates in 2050 for open sessions, so they will stop working after 2050. The last service test (unknown event, unknown e-mail, invalid week) has no AC id because it proves no criterion. AC-19 and AC-20 are proven only by a static string test.
-- Known limits I left: listUpcomingSessions does not check for a missing user (routes return 401 and MCP uses resolveCaller first); getSessionDetails finds ownership by loading all events of the owner; the users table has no name column, so registered students are returned by e-mail and study level.
-- The Gemini API returned "Incomplete JSON segment at the end" twice during a write request and I had to repeat the prompt. No file was written by the failed requests.
 
 ## 2026-12-08 · Exercise 3: remaining spec
 - Goal: build what SPEC.md and ex3.mjs still need after slice 2: tests for slice 1, the MCP tools and their services, then the model description feature, sign-in with Google and the owner screens
@@ -216,7 +196,7 @@ Revised Plan: Implementing Four MCP Tools, Services, Routes, and Tests
       - Run: npm test and node mcp-server/check.mjs.
 
 
-Changed in review:
+Changed in review: the first owner-sessions plan had no column for the description, so I added migration 003. It accepted club_name or club_id, so I allowed club_id only. It had no validation rules, so I asked for explicit 422 rules (date format, not in the past, weekday matches, time, room, capacity). It allowed edits after the registration deadline, so edits now give 409. It said nothing about cancelling a session with registrations, so cancel keeps the registrations and is idempotent. It put the API tests into an existing file, so they got their own file. I asked for four ordered, separately committable steps.
 
 
 ## 2026-12-09 · Google sign-in plan
@@ -250,4 +230,27 @@ Revised Plan: Sign in with Google (OAuth 2.0 Authorization Code Flow)
    - Session & Config: Session cookie created via existing createSessionToken. PUBLIC_BASE_URL fallback http://localhost:3000. Missing GOOGLE_CLIENT_ID returns 503 while app starts.
    - Spec vs Result: State implemented; PKCE deferred and noted.
 
-Changed in review:
+Changed in review:the first Google plan put the tests last, so I asked for tests first and red. It reused the slice 1 test file names, so Google got google.service.test.js and google.api.test.js. It had no failure handling for the callback, so I asked for 400 for `error` or a missing code and a state mismatch, and 502 with a 5 s timeout for provider failures. It did not say what a Google user's password hash is, so I asked for `'!google'` with a test that password login is refused. It did not say where the session is created, so I asked for the same session function as password login. I also asked for refusal of an unverified e-mail that matches an existing account, `redirect_uri` from `PUBLIC_BASE_URL`, and PKCE deferred.
+
+## What the agent did that I did not ask for
+- Step 1: added findEventById to src/data/events.js. I allowed this in the prompt ("if it does not exist"), and I kept it.
+- Step 3: wrote registerWithCapacityTransaction in src/data/registrations.js, with the duplicate check, the capacity check and custom error codes. These are business rules, so I refused it and asked for beginImmediate, commit and rollback only; the rules now live in src/services/registrations.js.
+- Step 4: the first API test inserted into a column called created_at; the real column is registered_at. I had it fixed.
+- Step 4: it edited src/server.js to start listening only when process.argv[1] matches the file. The existing NODE_ENV check already did the job, so I refused the edit; server.js has only the import and the setupRegistrationRoutes(app) line.
+- Step 4: it ran npm test before writing anything, which I had not asked for. It was harmless and I allowed it once.
+- Step 4: it asked to run git restore USAGE.md, which would have deleted my own rows. I refused.
+- Step 5: it touched src/data/events.js, src/services/events.js and src/routes/events.js to pass my_registration_id to the page. I asked for this in the prompt and read the diffs before allowing each one.
+- Step 5: it hid the success message inside loadEvents, so the confirmation was never visible. I found it in the browser and had it fixed.
+- Tests: the API tests use fixed dates (2030-06-03 for open sessions and 2025-01-06 for closed ones), so the open-session tests will stop working after 2030. The static UI test only checks that strings exist in events.html; it would not have caught the disappearing message.
+- Known limitation I left: the deadline check uses now > deadline, so exactly 18:00:00 is still open.
+- Dependencies: none added. Migration 001 was not edited.
+- Exercise 3, MCP services, step 2: the first version of src/services/sessions.js had four problems I found while reading it: resolveCaller returned the whole users row including password_hash; getSessionDetails showed unpublished sessions to any student who knew the id; the Monday of the week was computed in local time and then converted to UTC, so it depends on the machine time zone; listMyRegistrations and listClubRegistrations returned internal ids (id, registration_id) and a duplicated id field. I asked for one round of fixes and read the second version before allowing it.
+- Google: it added findUserByGoogleId, updateUserGoogleId and createGoogleUser, as asked. updateUserGoogleId returns the whole run result, not an id; harmless, the service ignores it.
+- Google: it changed verifyPassword (a hash without ":" now returns false) because Google users have '!google' as their hash. This is a login rule, so I allowed it once and logged it.
+- Google: the first version of the API tests set no fake keys in the callback tests, so a 503 could hide the real status, and it did not clear the tables in the right order. I asked for both fixes. A test file also called a function before it was declared and had a leftover comment from the model; I refused it and had it fixed.
+- Google: the first version of the routes wrote the session cookie options again instead of reusing the password-login ones, and mapped every error to 502. I asked for one shared setSessionCookie and a split into 502, 403 and 500.
+- Google: the login button is an anchor with an inline style attribute rather than a CSS class. No script was added.
+- Tests: the registration API tests use fixed dates (2030-06-03 for open sessions, 2025-01-06 for closed ones) and the session tests use 2050, so the open-session tests will stop working after those years. The last service test (unknown event, unknown e-mail, invalid week) has no AC id because it proves no criterion. AC-19, AC-20 and AC-31 are proven only by static string tests; the AC-31 test would not have caught the disappearing message.
+- Known limits I left: the deadline check uses now > deadline, so exactly 18:00:00 is still open; listUpcomingSessions does not check for a missing user (routes return 401 and MCP uses resolveCaller first); getSessionDetails finds ownership by loading all events of the owner; the users table has no name column, so registered students are returned by e-mail and study level.
+- The Gemini API returned "Incomplete JSON segment at the end" several times and the free-tier quota interrupted some sessions; I repeated the prompts. No file was written by the failed requests, and I recorded "Not recorded" in USAGE.md where /stats was lost.
+- Dependencies: none added. Migrations 001 to 003 were not edited.
