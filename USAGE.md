@@ -18,6 +18,7 @@ One row per agent session. In Gemini CLI, type `/stats` before you quit and copy
 | 2026-12-08 | Gemini CLI (gemini-3.5-flash-lite) Session services | 919,333 | 6,170 (577,407 cache reads) |---| 0 (free tier) |
 | 2026-12-08 | Gemini CLI (gemini-3.5-flash-lite) Routes | 624,705 | 3,200 (546,901 cache reads) |---| 0 (free tier) |
 | 2026-12-08 | Gemini CLI (gemini-3.5-flash-lite) MCP tools | 697,536 | 3,847 (553,589 cache reads) |---| 0 (free tier) |
-| 2026-12-08 | Gemini CLI (gemini-3.5-flash-lite) Club owner session func | 1,412,553 | 14,052 (1,283,322 cache reads) |---| 0 (free tier) |
-| 2026-12-08 | Gemini CLI (gemini-3.5-flash-lite) Google login | 1,597,091 | 9,284 (1,386,730 cache reads) |---| 0 (free tier) |
-| 2026-12-08 | Gemini CLI (gemini-3.5-flash-lite) Google login | 750,450 | 8.096 (677,779 cache reads) |---| 0 (free tier) |
+| 2026-12-09 | Gemini CLI (gemini-3.5-flash-lite) Club owner session func | 1,412,553 | 14,052 (1,283,322 cache reads) |---| 0 (free tier) |
+| 2026-12-09 | Gemini CLI (gemini-3.5-flash-lite) Google login | 1,597,091 | 9,284 (1,386,730 cache reads) |---| 0 (free tier) |
+| 2026-12-09 | Gemini CLI (gemini-3.5-flash-lite) Google login | 750,450 | 8,096 (677,779 cache reads) |---| 0 (free tier) |
+| 2026-12-09 | Gemini CLI (gemini-3.5-flash-lite) list env | 508,167 | 2,744 (461,582 cache reads) |---| 0 (free tier) |
