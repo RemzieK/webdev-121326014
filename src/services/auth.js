@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
-import { findUserByEmail } from '../data/users.js';
+import { findUserByEmail, findUserByGoogleId, updateUserGoogleId, createGoogleUser, findUserById } from '../data/users.js';
+import { Validation } from './sessions.js';
 
 function getSessionSecret() {
   const secret = process.env.SESSION_SECRET;
@@ -10,6 +11,9 @@ function getSessionSecret() {
 }
 
 export function verifyPassword(password, storedHash) {
+  if (typeof storedHash !== 'string' || !storedHash.includes(':')) {
+    return false;
+  }
   const [salt, keyHex] = storedHash.split(':');
   const keyBuffer = Buffer.from(keyHex, 'hex');
   const derivedKey = crypto.scryptSync(password, salt, 64);
@@ -31,6 +35,56 @@ export async function authenticateUser(email, password) {
   }
 
   return { success: true, user };
+}
+
+export async function signInWithGoogle(profile) {
+  const { sub, email, email_verified } = profile;
+
+  // 1. Find by google_id first
+  const existingByGoogle = findUserByGoogleId(sub);
+  if (existingByGoogle) {
+    return {
+      id: existingByGoogle.id,
+      email: existingByGoogle.email,
+      role: existingByGoogle.role,
+      study_level: existingByGoogle.study_level
+    };
+  }
+
+  // 2. Find existing account by email
+  const existingByEmail = findUserByEmail(email);
+  if (existingByEmail) {
+    if (email_verified !== true) {
+      throw new Validation('Email not verified');
+    }
+    updateUserGoogleId(existingByEmail.id, sub);
+    return {
+      id: existingByEmail.id,
+      email: existingByEmail.email,
+      role: existingByEmail.role,
+      study_level: existingByEmail.study_level
+    };
+  }
+
+  // 3. No account exists
+  if (email_verified !== true) {
+    throw new Validation('Email not verified');
+  }
+
+  const newId = createGoogleUser({
+    email,
+    googleId: sub,
+    role: 'student',
+    studyLevel: null
+  });
+
+  const newUser = findUserById(newId);
+  return {
+    id: newUser.id,
+    email: newUser.email,
+    role: newUser.role,
+    study_level: newUser.study_level
+  };
 }
 
 export function createSessionToken(userId) {
