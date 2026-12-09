@@ -15,3 +15,7 @@ At the end of the session before finishing some frontend pages the terminal kept
 | 2026-12-07 | Gemini CLI (gemini-3.5-flash-lite) Step 3 from the plan | 293,494 | 3,029 (237,790 cache reads) | | 0 (free tier) |
 | 2026-12-07 | Gemini CLI (gemini-3.5-flash-lite) Step 4 from the plan | 946,328 | 9,161 (819,370 cache reads) | | 0 (free tier) |
 | 2026-12-07 | Gemini CLI (gemini-3.5-flash-lite) Step 5 from the plan | 575,310 | 4,426 (504,114 cache reads) | | 0 (free tier) |
+| 2026-12-08 | Gemini CLI (gemini-3.5-flash-lite) MCP tools plan | 429,288 | 7,794 (316,829 cache reads) | | 0 (free tier) |
+| 2026-12-08 | Gemini CLI (gemini-3.5-flash-lite) Session services | 919,333 | 6,170 (577,407 cache reads) | | 0 (free tier) |
+| 2026-12-08 | Gemini CLI (gemini-3.5-flash-lite) Routes | 624,705 | 3,200 (546,901 cache reads) | | 0 (free tier) |
+| 2026-12-08 | Gemini CLI (gemini-3.5-flash-lite) MCP tools | 697,536 | 3,847 (553,589 cache reads) | | 0 (free tier) |

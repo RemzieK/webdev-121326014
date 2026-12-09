@@ -117,6 +117,16 @@ Club Events
 <!-- Filled in from Exercise 3 onward: each AC id, and the test that names it. -->
 | Criterion | Test |
 | --- | --- |
+| AC-2 | test/sessions.service.test.js, test/sessions.api.test.js |
+| AC-7 | test/sessions.service.test.js, test/sessions.api.test.js |
+| AC-9 | test/sessions.service.test.js, test/sessions.api.test.js |
+| AC-14 | test/auth.api.test.js |
+| AC-16 | test/auth.api.test.js |
+| AC-17 | test/events.api.test.js |
+| AC-18 | test/events.api.test.js |
+| AC-19 | test/events.api.test.js (static string check only) |
+| AC-20 | test/events.api.test.js (static string check only) |
+| AC-21 | test/events.api.test.js |
 | AC-22 | test/registrations.service.test.js, test/registrations.api.test.js |
 | AC-23 | test/registrations.service.test.js, test/registrations.api.test.js |
 | AC-24 | test/registrations.service.test.js, test/registrations.api.test.js |
@@ -130,8 +140,8 @@ Club Events
 | AC-32 | test/registrations.service.test.js, test/registrations.api.test.js |
 
 ## Spec vs result
-- Passed: AC-14 (the seeded student signs in and lands on the upcoming sessions list), AC-16 (a wrong password shows "Invalid email or password." and stays on the sign-in page), AC-17 (sessions are ordered by date, then time), AC-18 (with the events table empty the page shows "No upcoming sessions published at this time."), AC-20 (with the server stopped the page shows an error and a Retry button), AC-21 (only events dated today or later are shown).
-- Code only: AC-19 (the loading text is in events.html, but it is too fast to see).
+- Passed: AC-14 (the seeded student signs in and lands on the upcoming sessions list), AC-16 (a wrong password shows "Invalid email or password." and stays on the sign-in page), AC-17 (sessions are ordered by date, then time), AC-18 (with the events table empty the page shows "No upcoming sessions published at this time."),AC-21 (only events dated today or later are shown).
+- Code only: AC-19 and AC-20 are proven only by a static test that looks for the loading text, the error text and the Retry button in public/events.html. The error state was also checked by hand (events table renamed, Retry clicked). The loading state is too fast to see.
 - Not built: AC-15 (social sign-in is a later slice).
 - Missed or reinterpreted: the agent served events.html directly, so it was reachable without signing in until I had it blocked; it also computed "today" in UTC, which can be a day off around midnight.
 - Changed: AC-16 now also covers an unknown e-mail, which must show the same message as a wrong password.

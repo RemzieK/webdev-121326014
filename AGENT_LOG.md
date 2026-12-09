@@ -153,3 +153,67 @@ Revised Plan: Implementing Four MCP Tools, Services, Routes, and Tests
       - Update mcp-server/README.md. Run mcp-server/check.mjs and npm test.
 
 - Changed in review: the first plan had no ordered steps, so I asked for five steps with the tests first and the check.mjs and npm test run after each. It returned 403 when the registration was still open, which is a state and not a permission, so listClubRegistrations now returns every session of the owner's own clubs and fills the student list only after the deadline has passed, with no 409. It had a resolveUserByEmail that looked like a business rule, so I split it into getUserByEmail (SQL only, src/data) and resolveCaller (service). I defined week as the Monday date YYYY-MM-DD with the current week as the default and 422 for an invalid value. It listed GET /api/events as new, so it now only gets the optional week parameter and keeps its response. I banned the words select, insert, update and delete anywhere in mcp-server/.
+
+## 2026-12-09 · Owner sessions plan
+- Goal: a reviewed plan for create, edit and cancel of sessions by a club owner (AC-1, AC-8, AC-10, AC-12), no code
+- Autonomy: the agent works alone within one step; I read every diff before commit
+- Checkpoints: plan review before code, tests first and red, npm test and mcp-server/check.mjs green before each commit, permission prompt for everything in "Always ask before"
+- Delegated: migration, data helpers, service, routes, tests
+- Went wrong: the first plan had no column for the description, accepted club_name or club_id, had no validation rules, allowed edits after the registration deadline, was silent on cancelling a session with registrations, and put the API tests into an existing file.
+- Changed by hand: asked for migration 003, club_id only, explicit 422 rules, 409 for edits after the deadline, cancel keeps registrations and is idempotent, a separate API test file, and four ordered commits.
+
+ Revised Implementation Plan: Club Owner Session Management (AC-1, AC-8, AC-10, AC-12)
+
+  1. Database Migration & Data Layer (migrations/003_event_description.sql, src/data/events.js)
+   - Migration: Add migrations/003_event_description.sql to add a nullable description column to the events table (ALTER TABLE events ADD COLUMN description TEXT;).
+   - Data Helpers: In src/data/events.js, add/update functions for:
+     - Finding a club by ID and owner (findClubById).
+     - Inserting an event with optional description (insertEvent).
+     - Updating an event (updateEvent).
+     - Setting published status (setEventPublished).
+     - Counting registrations for an event (countRegistrationsForEvent).
+
+  2. Business Logic Service (src/services/ownerSessions.js)
+   - Error Classes: Import NotFound, NotAllowed, Conflict from src/services/registrations.js and Validation from src/services/sessions.js (no new error classes).
+   - createSession(user, fields, now = new Date()):
+     - Validates user is club owner (NotAllowed 403).
+     - Validates club_id exists (NotFound 404) and belongs to the caller (NotAllowed 403).
+     - Validates fields (Validation 422):
+       - Date: format YYYY-MM-DD, not in the past (now), day matches the date weekday.
+       - Time: format HH:MM.
+       - Room: non-empty string.
+       - Capacity: integer >= 1.
+     - If fields.description is omitted/falsy, calls suggestDescription(details) from src/services/description.js. Returns both the saved event (or suggestion payload per spec: suggestion is returned in response, saved only when owner
+       sends back fields.description).
+   - updateSession(user, eventId, fields, now = new Date()):
+     - Verifies event exists (NotFound 404) and belongs to owner's club (NotAllowed 403).
+     - Validates that if current time now > getDeadlineDate(event.date), edits are refused with Conflict (409) (only cancelSession allowed after deadline).
+     - Validates updated capacity is not below current number of registered students (Validation 422).
+     - Updates event in DB.
+   - cancelSession(user, eventId):
+     - Verifies event exists (NotFound 404) and belongs to owner's club (NotAllowed 403).
+     - Sets is_published = 0 (keeps registrations intact). Cancelling twice returns success / 204 idempotently.
+
+  3. HTTP Routes & API Integration (src/routes/sessions.js or src/routes/events.js, src/server.js)
+   - Routes:
+     - POST /api/events (401 if !req.user, calls createSession) -> 201 Created.
+     - PATCH /api/events/:id (401 if !req.user, calls updateSession) -> 200 OK.
+     - DELETE /api/events/:id (401 if !req.user, calls cancelSession) -> 204 No Content.
+   - Error handling maps NotFound -> 404, NotAllowed -> 403, Validation -> 422, Conflict -> 409.
+
+  4. Ordered, Separately Committable Steps & Validation
+   1. Step 1 (Red): Service Tests (test/ownerSessions.service.test.js)
+      - Write tests named after AC-1, AC-8, AC-10, and AC-12.
+      - Run: npm test and node mcp-server/check.mjs.
+   2. Step 2: Migration & Data Helpers (migrations/003_event_description.sql, src/data/events.js)
+      - Add migration file and update data helpers.
+      - Run: npm test and node mcp-server/check.mjs.
+   3. Step 3: Service (src/services/ownerSessions.js)
+      - Implement service rules.
+      - Run: npm test and node mcp-server/check.mjs.
+   4. Step 4: Routes & API Tests (test/ownerSessions.api.test.js)
+      - Implement routes and new API test file (test/ownerSessions.api.test.js, without editing test/events.api.test.js).
+      - Run: npm test and node mcp-server/check.mjs.
+
+
+Changed in review:
