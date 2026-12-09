@@ -217,3 +217,37 @@ Revised Plan: Implementing Four MCP Tools, Services, Routes, and Tests
 
 
 Changed in review:
+
+
+## 2026-12-09 · Google sign-in plan
+- Goal: a reviewed plan for Sign in with Google (AC-11, AC-15), no code
+- Autonomy: the agent works alone within one step; I read every diff before commit
+- Checkpoints: plan review before code, tests first and red, npm test green before each commit, permission prompt for everything in "Always ask before" (authentication change, secrets)
+- Delegated: migration, data functions, google service, linking logic, routes, button, tests
+- Went wrong: the first plan put the tests last, reused test file names of the slice 1 tests, had no failure handling for the callback, did not say what a Google user's password hash is, and did not name where the session is created.
+- Changed by hand: asked for tests first, new test files google.service.test.js and google.api.test.js, password_hash '!google' with a test that password login is refused, 400 for error or missing code, 502 and a 5 s timeout for provider failures, refusal of an unverified e-mail that matches an existing account, the same session function as password login, redirect_uri from PUBLIC_BASE_URL, PKCE deferred.
+
+Revised Plan: Sign in with Google (OAuth 2.0 Authorization Code Flow)
+
+  1. Ordered Implementation Steps (Tests First)
+   1. Service Tests (test/google.service.test.js): Write red tests covering AC-11, AC-15, new user creation, linking password account with verified email, refusing unverified email (creating no row), existing google_id login, and
+      verifying !google password hash is unusable for password login.
+   2. Database Migration (migrations/004_google_id.sql) & Data Functions (src/data/users.js): Add google_id (nullable, unique index). Add findUserByGoogleId, updateUserGoogleId, and createGoogleUser (setting password_hash = '!google').
+   3. Google Service (src/services/google.js): Implement authorization URL, token exchange, and userinfo fetch using native fetch with AbortController (5s timeout), injectable provider, and redirect_uri built from PUBLIC_BASE_URL ||
+      'http://localhost:3000' + '/api/auth/google/callback'.
+   4. Auth Service Linking Logic (src/services/auth.js): Implement service functions handling google_id match, verified email linking (with 0 duplicate rows), refusal of unverified emails matching existing accounts, and creating new
+      users with password_hash = '!google'.
+   5. API Tests (test/google.api.test.js): Write red API tests for missing config (503), state mismatch (400), callback errors (?error or missing code -> 400), provider timeout/failure (502), and successful callback creating session
+      cookie and redirecting to /events. (Do not edit test/auth.api.test.js).
+   6. API Routes (src/routes/auth.js): Implement GET /api/auth/google (state cookie, config check) and GET /api/auth/google/callback (state validation, error handling, session token creation using createSessionToken, clean error
+      responses without stack traces).
+   7. Frontend UI (public/login.html): Add "Sign in with Google" button pointing to /api/auth/google.
+
+  2. Key Rules & Constraints Summary
+   - Password Hash: Google users get password_hash = '!google', explicitly tested to be refused by password login.
+   - Error Handling: ?error or missing code -> 400; provider failure/timeout (5s AbortController) -> 502; clean JSON/status responses, no 500 stack traces.
+   - Security & Linking: Unverified Google email matching existing account is refused (no row created). State stored in short-lived httpOnly cookie, compared in callback (400 on mismatch).
+   - Session & Config: Session cookie created via existing createSessionToken. PUBLIC_BASE_URL fallback http://localhost:3000. Missing GOOGLE_CLIENT_ID returns 503 while app starts.
+   - Spec vs Result: State implemented; PKCE deferred and noted.
+
+Changed in review:
