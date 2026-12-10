@@ -1,42 +1,55 @@
-import { DatabaseSync } from 'node:sqlite';
+import pkg from 'pg';
+const { Pool } = pkg;
 import fs from 'node:fs';
 import path from 'node:path';
 
-const dbPath = process.env.DATABASE_PATH || path.join(process.cwd(), 'database.sqlite');
-const db = new DatabaseSync(dbPath);
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+});
 
-// Enable foreign keys
-db.exec('PRAGMA foreign_keys = ON;');
+pool.on('error', (err) => {
+  console.error('Unexpected error on idle client', err);
+});
 
-// Run migrations
-export function runMigrations() {
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS migrations (
-      id TEXT PRIMARY KEY,
-      applied_at TEXT NOT NULL
-    );
-  `);
-
-  const migrationsDir = path.join(process.cwd(), 'migrations');
-  const files = fs.readdirSync(migrationsDir)
-    .filter(f => f.endsWith('.sql'))
-    .sort();
-
-  const applied = new Set(
-    db.prepare('SELECT id FROM migrations').all().map(row => row.id)
-  );
-
-  for (const file of files) {
-    if (!applied.has(file)) {
-      const filePath = path.join(migrationsDir, file);
-      const sql = fs.readFileSync(filePath, 'utf8');
-      db.exec(sql);
-      db.prepare('INSERT INTO migrations (id, applied_at) VALUES (?, ?)').run(
-        file,
-        new Date().toISOString()
+export async function runMigrations() {
+  const client = await pool.connect();
+  try {
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS migrations (
+        id TEXT PRIMARY KEY,
+        applied_at TEXT NOT NULL
       );
+    `);
+
+    const migrationsDir = path.join(process.cwd(), 'migrations');
+    const files = fs.readdirSync(migrationsDir)
+      .filter(f => f.endsWith('.sql'))
+      .sort();
+
+    const res = await client.query('SELECT id FROM migrations');
+    const applied = new Set(res.rows.map(row => row.id));
+
+    for (const file of files) {
+      if (!applied.has(file)) {
+        const filePath = path.join(migrationsDir, file);
+        const sql = fs.readFileSync(filePath, 'utf8');
+        await client.query('BEGIN');
+        try {
+          await client.query(sql);
+          await client.query(
+            'INSERT INTO migrations (id, applied_at) VALUES ($1, $2)',
+            [file, new Date().toISOString()]
+          );
+          await client.query('COMMIT');
+        } catch (err) {
+          await client.query('ROLLBACK');
+          throw err;
+        }
+      }
     }
+  } finally {
+    client.release();
   }
 }
 
-export default db;
+export default pool;
