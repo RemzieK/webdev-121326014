@@ -1,7 +1,7 @@
 import { verifySessionToken } from '../services/auth.js';
 import { findUserById } from '../data/users.js';
 
-export function sessionMiddleware(req, res, next) {
+export async function sessionMiddleware(req, res, next) {
   try {
     const token = req.cookies?.session;
     if (!token) {
@@ -13,7 +13,7 @@ export function sessionMiddleware(req, res, next) {
       req.user = null;
       return next();
     }
-    const user = findUserById(userId);
+    const user = await findUserById(userId);
     req.user = user || null;
     next();
   } catch (err) {
