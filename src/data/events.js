@@ -1,10 +1,10 @@
-import db from './db.js';
+import pool from './db.js';
 import { countRegistrationsForEvent } from './registrations.js';
 
 export { countRegistrationsForEvent };
 
-export function findUpcomingEvents(fromDate, userId = null) {
-  const stmt = db.prepare(`
+export async function findUpcomingEvents(fromDate, userId = null) {
+  const query = `
     SELECT 
       events.id,
       events.club_id,
@@ -17,24 +17,25 @@ export function findUpcomingEvents(fromDate, userId = null) {
       events.is_published,
       events.description,
       clubs.name AS club_name,
-      COALESCE(r.registration_count, 0) AS registration_count,
+      COALESCE(r.registration_count, 0)::INTEGER AS registration_count,
       my_reg.id AS my_registration_id
     FROM events
     JOIN clubs ON events.club_id = clubs.id
     LEFT JOIN (
-      SELECT event_id, COUNT(*) AS registration_count
+      SELECT event_id, CAST(COUNT(*) AS INTEGER) AS registration_count
       FROM registrations
       GROUP BY event_id
     ) r ON events.id = r.event_id
-    LEFT JOIN registrations my_reg ON events.id = my_reg.event_id AND my_reg.user_id = ?
-    WHERE events.is_published = 1 AND events.date >= ?
+    LEFT JOIN registrations my_reg ON events.id = my_reg.event_id AND my_reg.user_id = $1
+    WHERE events.is_published = 1 AND events.date >= $2
     ORDER BY events.date ASC, events.time ASC
-  `);
-  return stmt.all(userId, fromDate);
+  `;
+  const res = await pool.query(query, [userId, fromDate]);
+  return res.rows;
 }
 
-export function findEventById(id) {
-  const stmt = db.prepare(`
+export async function findEventById(id) {
+  const query = `
     SELECT 
       events.id,
       events.club_id,
@@ -49,13 +50,14 @@ export function findEventById(id) {
       clubs.name AS club_name
     FROM events
     JOIN clubs ON events.club_id = clubs.id
-    WHERE events.id = ?
-  `);
-  return stmt.get(id);
+    WHERE events.id = $1
+  `;
+  const res = await pool.query(query, [id]);
+  return res.rows[0] || null;
 }
 
-export function findEventsForWeek(mondayStr, sundayStr, userId = null) {
-  const stmt = db.prepare(`
+export async function findEventsForWeek(mondayStr, sundayStr, userId = null) {
+  const query = `
     SELECT 
       events.id,
       events.club_id,
@@ -68,24 +70,25 @@ export function findEventsForWeek(mondayStr, sundayStr, userId = null) {
       events.is_published,
       events.description,
       clubs.name AS club_name,
-      COALESCE(r.registration_count, 0) AS registration_count,
+      COALESCE(r.registration_count, 0)::INTEGER AS registration_count,
       my_reg.id AS my_registration_id
     FROM events
     JOIN clubs ON events.club_id = clubs.id
     LEFT JOIN (
-      SELECT event_id, COUNT(*) AS registration_count
+      SELECT event_id, CAST(COUNT(*) AS INTEGER) AS registration_count
       FROM registrations
       GROUP BY event_id
     ) r ON events.id = r.event_id
-    LEFT JOIN registrations my_reg ON events.id = my_reg.event_id AND my_reg.user_id = ?
-    WHERE events.is_published = 1 AND events.date >= ? AND events.date <= ?
+    LEFT JOIN registrations my_reg ON events.id = my_reg.event_id AND my_reg.user_id = $1
+    WHERE events.is_published = 1 AND events.date >= $2 AND events.date <= $3
     ORDER BY events.date ASC, events.time ASC
-  `);
-  return stmt.all(userId, mondayStr, sundayStr);
+  `;
+  const res = await pool.query(query, [userId, mondayStr, sundayStr]);
+  return res.rows;
 }
 
-export function findEventsByClubOwner(ownerId) {
-  const stmt = db.prepare(`
+export async function findEventsByClubOwner(ownerId) {
+  const query = `
     SELECT 
       events.id,
       events.club_id,
@@ -100,34 +103,37 @@ export function findEventsByClubOwner(ownerId) {
       clubs.name AS club_name
     FROM events
     JOIN clubs ON events.club_id = clubs.id
-    WHERE clubs.owner_id = ?
+    WHERE clubs.owner_id = $1
     ORDER BY events.date ASC, events.time ASC
-  `);
-  return stmt.all(ownerId);
+  `;
+  const res = await pool.query(query, [ownerId]);
+  return res.rows;
 }
 
-export function findClubById(clubId) {
-  const stmt = db.prepare('SELECT id, name, owner_id FROM clubs WHERE id = ?');
-  return stmt.get(clubId);
+export async function findClubById(clubId) {
+  const res = await pool.query('SELECT id, name, owner_id FROM clubs WHERE id = $1', [clubId]);
+  return res.rows[0] || null;
 }
 
-export function insertEvent({ club_id, name, date, day, time, room, capacity, is_published = 1, description = null }) {
-  const stmt = db.prepare(`
+export async function insertEvent({ club_id, name, date, day, time, room, capacity, is_published = 1, description = null }) {
+  const query = `
     INSERT INTO events (club_id, name, date, day, time, room, capacity, is_published, description)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `);
-  const result = stmt.run(club_id, name, date, day, time, room, capacity, is_published, description);
-  return result.lastInsertRowid;
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+    RETURNING id
+  `;
+  const res = await pool.query(query, [club_id, name, date, day, time, room, capacity, is_published, description]);
+  return res.rows[0].id;
 }
 
-export function updateEvent(eventId, fields) {
+export async function updateEvent(eventId, fields) {
   const allowed = ['name', 'date', 'day', 'time', 'room', 'capacity', 'description'];
   const sets = [];
   const values = [];
+  let idx = 1;
 
   for (const key of allowed) {
     if (fields[key] !== undefined) {
-      sets.push(`${key} = ?`);
+      sets.push(`${key} = $${idx++}`);
       values.push(fields[key]);
     }
   }
@@ -137,14 +143,12 @@ export function updateEvent(eventId, fields) {
   }
 
   values.push(eventId);
-  const sql = `UPDATE events SET ${sets.join(', ')} WHERE id = ?`;
-  const stmt = db.prepare(sql);
-  const result = stmt.run(...values);
-  return result.changes > 0;
+  const query = `UPDATE events SET ${sets.join(', ')} WHERE id = $${idx}`;
+  const res = await pool.query(query, values);
+  return res.rowCount > 0;
 }
 
-export function setEventPublished(eventId, isPublished) {
-  const stmt = db.prepare('UPDATE events SET is_published = ? WHERE id = ?');
-  const result = stmt.run(isPublished, eventId);
-  return result.changes > 0;
+export async function setEventPublished(eventId, isPublished) {
+  const res = await pool.query('UPDATE events SET is_published = $1 WHERE id = $2', [isPublished, eventId]);
+  return res.rowCount > 0;
 }

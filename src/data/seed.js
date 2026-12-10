@@ -1,4 +1,4 @@
-import db from './db.js';
+import pool from './db.js';
 import crypto from 'node:crypto';
 
 function hashPassword(password) {
@@ -26,8 +26,9 @@ function getMondayAfterNextDates() {
   return dates;
 }
 
-export function seedDatabase() {
-  const userCount = db.prepare('SELECT COUNT(*) as count FROM users').get().count;
+export async function seedDatabase() {
+  const countRes = await pool.query('SELECT COUNT(*) as count FROM users');
+  const userCount = parseInt(countRes.rows[0].count, 10);
   if (userCount > 0) {
     return; // Already seeded
   }
@@ -36,26 +37,39 @@ export function seedDatabase() {
   const ownerHash = hashPassword('owner123');
 
   // Insert users
-  const insertUser = db.prepare('INSERT INTO users (email, password_hash, role, study_level) VALUES (?, ?, ?, ?)');
-  const studentResult = insertUser.run('student@uni.edu', studentHash, 'student', 'Undergraduate');
-  const studentId = studentResult.lastInsertRowid;
+  const studentRes = await pool.query(
+    'INSERT INTO users (email, password_hash, role, study_level) VALUES ($1, $2, $3, $4) RETURNING id',
+    ['student@uni.edu', studentHash, 'student', 'Undergraduate']
+  );
+  const studentId = studentRes.rows[0].id;
 
-  const ownerResult = insertUser.run('owner@uni.edu', ownerHash, 'club_owner', null);
-  const ownerId = ownerResult.lastInsertRowid;
+  const ownerRes = await pool.query(
+    'INSERT INTO users (email, password_hash, role, study_level) VALUES ($1, $2, $3, $4) RETURNING id',
+    ['owner@uni.edu', ownerHash, 'club_owner', null]
+  );
+  const ownerId = ownerRes.rows[0].id;
 
   // Insert clubs
-  const insertClub = db.prepare('INSERT INTO clubs (name, owner_id) VALUES (?, ?)');
-  const club1Result = insertClub.run('Coding Club', ownerId);
-  const club1Id = club1Result.lastInsertRowid;
+  const club1Res = await pool.query(
+    'INSERT INTO clubs (name, owner_id) VALUES ($1, $2) RETURNING id',
+    ['Coding Club', ownerId]
+  );
+  const club1Id = club1Res.rows[0].id;
 
-  const club2Result = insertClub.run('Chess Club', ownerId);
-  const club2Id = club2Result.lastInsertRowid;
+  const club2Res = await pool.query(
+    'INSERT INTO clubs (name, owner_id) VALUES ($1, $2) RETURNING id',
+    ['Chess Club', ownerId]
+  );
+  const club2Id = club2Res.rows[0].id;
 
   // Insert 3 events in Monday-after-next week
   const dates = getMondayAfterNextDates();
-  const insertEvent = db.prepare('INSERT INTO events (club_id, name, date, day, time, room, capacity, is_published) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+  const insertEventQuery = `
+    INSERT INTO events (club_id, name, date, day, time, room, capacity, is_published)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+  `;
 
-  insertEvent.run(club1Id, 'Intro to Node.js', dates[0], 'Monday', '14:00', 'Room 101', 30, 1);
-  insertEvent.run(club2Id, 'Open Chess Tournament', dates[1], 'Tuesday', '16:00', 'Room 202', 20, 1);
-  insertEvent.run(club1Id, 'Advanced Express', dates[2], 'Wednesday', '15:00', 'Room 101', 25, 1);
+  await pool.query(insertEventQuery, [club1Id, 'Intro to Node.js', dates[0], 'Monday', '14:00', 'Room 101', 30, 1]);
+  await pool.query(insertEventQuery, [club2Id, 'Open Chess Tournament', dates[1], 'Tuesday', '16:00', 'Room 202', 20, 1]);
+  await pool.query(insertEventQuery, [club1Id, 'Advanced Express', dates[2], 'Wednesday', '15:00', 'Room 101', 25, 1]);
 }
