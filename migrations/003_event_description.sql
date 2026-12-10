@@ -1,1 +1,1 @@
-ALTER TABLE events ADD COLUMN description TEXT;
+ALTER TABLE events ADD COLUMN IF NOT EXISTS description TEXT;
