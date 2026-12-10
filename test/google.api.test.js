@@ -1,18 +1,10 @@
+import './lib/testDb.mjs';
 import test from 'node:test';
 import assert from 'node:assert';
-import os from 'node:os';
-import path from 'node:path';
-import crypto from 'node:crypto';
+import { pool, cleanDb } from './lib/testDb.mjs';
 
-const tmpDbPath = path.join(os.tmpdir(), `test-google-api-${Date.now()}-${crypto.randomUUID()}.sqlite`);
-process.env.DATABASE_PATH = tmpDbPath;
 process.env.SESSION_SECRET = 'test-session-secret';
-process.env.NODE_ENV = 'test';
 process.env.PUBLIC_BASE_URL = 'http://localhost:3000';
-
-const dbModule = await import('../src/data/db.js');
-const db = dbModule.default;
-dbModule.runMigrations();
 
 const appModule = await import('../src/server.js');
 const app = appModule.default;
@@ -32,7 +24,9 @@ test.before(async () => {
 
 test.after(async () => {
   await new Promise((resolve) => {
-    server.close(resolve);
+    server.close(() => {
+      pool.end().then(resolve);
+    });
   });
 });
 
@@ -155,11 +149,7 @@ test('AC-11 callback success via the fake sets the session cookie and redirects 
   process.env.GOOGLE_CLIENT_ID = 'dummy-id';
   process.env.GOOGLE_CLIENT_SECRET = 'dummy-secret';
   try {
-    // Clear tables in specified order: registrations, events, clubs, users
-    db.exec('DELETE FROM registrations;');
-    db.exec('DELETE FROM events;');
-    db.exec('DELETE FROM clubs;');
-    db.exec('DELETE FROM users;');
+    await cleanDb();
 
     const resInit = await fetch(`${baseUrl}/api/auth/google`, { redirect: 'manual' });
     const cookie = resInit.headers.get('set-cookie');
@@ -188,9 +178,12 @@ test('AC-11 callback success via the fake sets the session cookie and redirects 
     assert.ok(sessionCookie.includes('session='));
     assert.ok(sessionCookie.toLowerCase().includes('httponly'));
 
-    const userCount1 = db.prepare('SELECT COUNT(*) as count FROM users').get().count;
+    const countRes1 = await pool.query('SELECT COUNT(*) as count FROM users');
+    const userCount1 = parseInt(countRes1.rows[0].count, 10);
     assert.strictEqual(userCount1, 1);
-    const user1 = db.prepare('SELECT id, google_id FROM users WHERE google_id = ?').get('google-sub-123');
+
+    const userRes1 = await pool.query('SELECT id, google_id FROM users WHERE google_id = $1', ['google-sub-123']);
+    const user1 = userRes1.rows[0];
     assert.ok(user1);
     const userId1 = user1.id;
 
@@ -206,10 +199,12 @@ test('AC-11 callback success via the fake sets the session cookie and redirects 
     });
 
     assert.strictEqual(res2.status, 302);
-    const userCount2 = db.prepare('SELECT COUNT(*) as count FROM users').get().count;
+    const countRes2 = await pool.query('SELECT COUNT(*) as count FROM users');
+    const userCount2 = parseInt(countRes2.rows[0].count, 10);
     assert.strictEqual(userCount2, 1);
 
-    const user2 = db.prepare('SELECT id, google_id FROM users WHERE google_id = ?').get('google-sub-123');
+    const userRes2 = await pool.query('SELECT id, google_id FROM users WHERE google_id = $1', ['google-sub-123']);
+    const user2 = userRes2.rows[0];
     assert.strictEqual(user2.id, userId1);
   } finally {
     delete app.locals.googleFetchProfile;

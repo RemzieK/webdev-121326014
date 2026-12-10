@@ -1,18 +1,12 @@
+import './lib/testDb.mjs';
 import test from 'node:test';
 import assert from 'node:assert';
-import os from 'node:os';
-import path from 'node:path';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import path from 'node:path';
+import { pool, cleanDb } from './lib/testDb.mjs';
 
-const tmpDbPath = path.join(os.tmpdir(), `test-events-api-${Date.now()}-${crypto.randomUUID()}.sqlite`);
-process.env.DATABASE_PATH = tmpDbPath;
 process.env.SESSION_SECRET = 'test-session-secret';
-process.env.NODE_ENV = 'test';
-
-const dbModule = await import('../src/data/db.js');
-const db = dbModule.default;
-dbModule.runMigrations();
 
 const appModule = await import('../src/server.js');
 const app = appModule.default;
@@ -32,7 +26,9 @@ test.before(async () => {
 
 test.after(async () => {
   await new Promise((resolve) => {
-    server.close(resolve);
+    server.close(() => {
+      pool.end().then(resolve);
+    });
   });
 });
 
@@ -42,20 +38,31 @@ function hashPassword(password) {
   return `${salt}:${derivedKey.toString('hex')}`;
 }
 
-function seedTestData() {
-  db.exec('DELETE FROM registrations;');
-  db.exec('DELETE FROM events;');
-  db.exec('DELETE FROM clubs;');
-  db.exec('DELETE FROM users;');
+async function seedTestData() {
+  await cleanDb();
 
   const hash = hashPassword('password123');
-  const insertUser = db.prepare('INSERT INTO users (email, password_hash, role, study_level) VALUES (?, ?, ?, ?)');
-  const userId = insertUser.run('student@uni.edu', hash, 'student', 'Undergraduate').lastInsertRowid;
+  const userResult = await pool.query(
+    'INSERT INTO users (email, password_hash, role, study_level) VALUES ($1, $2, $3, $4) RETURNING id',
+    ['student@uni.edu', hash, 'student', 'Undergraduate']
+  );
+  const userId = userResult.rows[0].id;
 
-  const insertClub = db.prepare('INSERT INTO clubs (name, owner_id) VALUES (?, ?)');
-  const clubId = insertClub.run('Test Club', userId).lastInsertRowid;
+  const clubResult = await pool.query(
+    'INSERT INTO clubs (name, owner_id) VALUES ($1, $2) RETURNING id',
+    ['Test Club', userId]
+  );
+  const clubId = clubResult.rows[0].id;
 
   return { userId, clubId };
+}
+
+async function insertEvent(clubId, name, date, day, time, room, capacity, isPublished) {
+  const res = await pool.query(
+    'INSERT INTO events (club_id, name, date, day, time, room, capacity, is_published) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id',
+    [clubId, name, date, day, time, room, capacity, isPublished]
+  );
+  return res.rows[0].id;
 }
 
 async function login(email = 'student@uni.edu', password = 'password123') {
@@ -69,13 +76,12 @@ async function login(email = 'student@uni.edu', password = 'password123') {
 }
 
 test('AC-17 events are ordered by date then time', async () => {
-  const { clubId } = seedTestData();
+  const { clubId } = await seedTestData();
   const cookie = await login();
 
-  const insertEvent = db.prepare('INSERT INTO events (club_id, name, date, day, time, room, capacity, is_published) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
-  insertEvent.run(clubId, 'Event C', '2030-06-05', 'Wednesday', '10:00', 'Room 1', 10, 1);
-  insertEvent.run(clubId, 'Event A', '2030-06-03', 'Monday', '09:00', 'Room 1', 10, 1);
-  insertEvent.run(clubId, 'Event B', '2030-06-03', 'Monday', '14:00', 'Room 1', 10, 1);
+  await insertEvent(clubId, 'Event C', '2030-06-05', 'Wednesday', '10:00', 'Room 1', 10, 1);
+  await insertEvent(clubId, 'Event A', '2030-06-03', 'Monday', '09:00', 'Room 1', 10, 1);
+  await insertEvent(clubId, 'Event B', '2030-06-03', 'Monday', '14:00', 'Room 1', 10, 1);
 
   const res = await fetch(`${baseUrl}/api/events`, {
     headers: { 'Cookie': cookie }
@@ -90,7 +96,7 @@ test('AC-17 events are ordered by date then time', async () => {
 });
 
 test('AC-18 empty list when nothing is published', async () => {
-  seedTestData();
+  await seedTestData();
   const cookie = await login();
 
   const res = await fetch(`${baseUrl}/api/events`, {
@@ -117,14 +123,13 @@ test('AC-19 and AC-20 loading and error states are tested via static strings in 
 });
 
 test('AC-21 past events are not returned (use fixed dates far in the past and future)', async () => {
-  const { clubId } = seedTestData();
+  const { clubId } = await seedTestData();
   const cookie = await login();
 
-  const insertEvent = db.prepare('INSERT INTO events (club_id, name, date, day, time, room, capacity, is_published) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
   // Past event
-  insertEvent.run(clubId, 'Past Event', '2020-01-01', 'Wednesday', '10:00', 'Room 1', 10, 1);
+  await insertEvent(clubId, 'Past Event', '2020-01-01', 'Wednesday', '10:00', 'Room 1', 10, 1);
   // Future event
-  insertEvent.run(clubId, 'Future Event', '2050-01-01', 'Monday', '10:00', 'Room 1', 10, 1);
+  await insertEvent(clubId, 'Future Event', '2050-01-01', 'Monday', '10:00', 'Room 1', 10, 1);
 
   const res = await fetch(`${baseUrl}/api/events`, {
     headers: { 'Cookie': cookie }

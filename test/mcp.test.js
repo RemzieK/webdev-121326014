@@ -1,34 +1,33 @@
+import './lib/testDb.mjs';
 import test from 'node:test';
 import assert from 'node:assert';
-import os from 'node:os';
-import path from 'node:path';
-import crypto from 'node:crypto';
 import readline from 'node:readline';
 import { spawn } from 'node:child_process';
+import { pool, cleanDb } from './lib/testDb.mjs';
 
-const tmpDbPath = path.join(os.tmpdir(), `test-mcp-${Date.now()}-${crypto.randomUUID()}.sqlite`);
-process.env.DATABASE_PATH = tmpDbPath;
 process.env.SESSION_SECRET = 'test-session-secret';
-process.env.NODE_ENV = 'test';
-
-const dbModule = await import('../src/data/db.js');
-const db = dbModule.default;
-dbModule.runMigrations();
 
 // Own data, inserted once: the tools only read.
-db.exec('DELETE FROM registrations; DELETE FROM events; DELETE FROM clubs; DELETE FROM users;');
-const insertUser = db.prepare('INSERT INTO users (email, password_hash, role, study_level) VALUES (?, ?, ?, ?)');
-const student1Id = insertUser.run('student1@uni.edu', 'not-a-real-hash', 'student', 'Undergraduate').lastInsertRowid;
-const student2Id = insertUser.run('student2@uni.edu', 'not-a-real-hash', 'student', 'Graduate').lastInsertRowid;
-const ownerId = insertUser.run('owner1@uni.edu', 'not-a-real-hash', 'club_owner', null).lastInsertRowid;
-const clubId = db.prepare('INSERT INTO clubs (name, owner_id) VALUES (?, ?)').run('Club One', ownerId).lastInsertRowid;
-const insertEvent = db.prepare('INSERT INTO events (club_id, name, date, day, time, room, capacity, is_published) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
-const futureId = insertEvent.run(clubId, 'Session One', '2050-06-06', 'Monday', '10:00', 'Room A', 30, 1).lastInsertRowid;
-const pastId = insertEvent.run(clubId, 'Past Session', '2020-01-06', 'Monday', '10:00', 'Room C', 30, 1).lastInsertRowid;
-const insertReg = db.prepare('INSERT INTO registrations (user_id, event_id, registered_at) VALUES (?, ?, ?)');
-insertReg.run(student1Id, futureId, '2050-06-01T10:00:00Z');
-insertReg.run(student1Id, pastId, '2020-01-02T10:00:00Z');
-insertReg.run(student2Id, pastId, '2020-01-02T11:00:00Z');
+await cleanDb();
+const userRes1 = await pool.query('INSERT INTO users (email, password_hash, role, study_level) VALUES ($1, $2, $3, $4) RETURNING id', ['student1@uni.edu', 'not-a-real-hash', 'student', 'Undergraduate']);
+const student1Id = userRes1.rows[0].id;
+const userRes2 = await pool.query('INSERT INTO users (email, password_hash, role, study_level) VALUES ($1, $2, $3, $4) RETURNING id', ['student2@uni.edu', 'not-a-real-hash', 'student', 'Graduate']);
+const student2Id = userRes2.rows[0].id;
+const userRes3 = await pool.query('INSERT INTO users (email, password_hash, role, study_level) VALUES ($1, $2, $3, $4) RETURNING id', ['owner1@uni.edu', 'not-a-real-hash', 'club_owner', null]);
+const ownerId = userRes3.rows[0].id;
+const clubRes = await pool.query('INSERT INTO clubs (name, owner_id) VALUES ($1, $2) RETURNING id', ['Club One', ownerId]);
+const clubId = clubRes.rows[0].id;
+const eventRes1 = await pool.query('INSERT INTO events (club_id, name, date, day, time, room, capacity, is_published) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id', [clubId, 'Session One', '2050-06-06', 'Monday', '10:00', 'Room A', 30, 1]);
+const futureId = eventRes1.rows[0].id;
+const eventRes2 = await pool.query('INSERT INTO events (club_id, name, date, day, time, room, capacity, is_published) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id', [clubId, 'Past Session', '2020-01-06', 'Monday', '10:00', 'Room C', 30, 1]);
+const pastId = eventRes2.rows[0].id;
+await pool.query('INSERT INTO registrations (user_id, event_id, registered_at) VALUES ($1, $2, $3)', [student1Id, futureId, '2050-06-01T10:00:00Z']);
+await pool.query('INSERT INTO registrations (user_id, event_id, registered_at) VALUES ($1, $2, $3)', [student1Id, pastId, '2020-01-02T10:00:00Z']);
+await pool.query('INSERT INTO registrations (user_id, event_id, registered_at) VALUES ($1, $2, $3)', [student2Id, pastId, '2020-01-02T11:00:00Z']);
+
+test.after(async () => {
+  await pool.end();
+});
 
 // Starts the MCP server as the given person, sends the requests, returns the replies by id.
 function runServer(email, requests) {
