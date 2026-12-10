@@ -1,14 +1,9 @@
 import { findEventById } from '../data/events.js';
 import { findUserById } from '../data/users.js';
 import {
-  beginImmediate,
-  commit,
-  rollback,
   findRegistrationById,
-  findRegistrationByUserAndEvent,
-  countRegistrationsForEvent,
   deleteRegistrationById,
-  insertRegistration
+  insertRegistrationIfFree
 } from '../data/registrations.js';
 
 export class NotFound extends Error {
@@ -79,13 +74,13 @@ export function getDeadlineDate(eventDateStr) {
   return new Date(guess.getTime() + diffMs);
 }
 
-export function registerForSession(userId, eventId, now = new Date()) {
-  const event = findEventById(eventId);
+export async function registerForSession(userId, eventId, now = new Date()) {
+  const event = await findEventById(eventId);
   if (!event) {
     throw new NotFound('Event not found');
   }
 
-  const user = findUserById(userId);
+  const user = await findUserById(userId);
   if (!user || user.role !== 'student') {
     throw new NotAllowed('Only students can register');
   }
@@ -95,29 +90,21 @@ export function registerForSession(userId, eventId, now = new Date()) {
     throw new Conflict('Registration is closed');
   }
 
-  beginImmediate();
-  try {
-    const existing = findRegistrationByUserAndEvent(userId, eventId);
-    if (existing) {
-      throw new Conflict('Already registered');
-    }
-
-    const count = countRegistrationsForEvent(eventId);
-    if (count >= event.capacity) {
-      throw new Conflict('Event is full');
-    }
-
-    const regId = insertRegistration(userId, eventId, now.toISOString());
-    commit();
-    return regId;
-  } catch (err) {
-    rollback();
-    throw err;
+  const result = await insertRegistrationIfFree(userId, eventId, now.toISOString());
+  if (result.outcome === 'duplicate') {
+    throw new Conflict('Already registered');
   }
+  if (result.outcome === 'full') {
+    throw new Conflict('Event is full');
+  }
+  if (result.outcome === 'not_found') {
+    throw new NotFound('Event not found');
+  }
+  return result.id;
 }
 
-export function cancelRegistration(userId, registrationId, now = new Date()) {
-  const reg = findRegistrationById(registrationId);
+export async function cancelRegistration(userId, registrationId, now = new Date()) {
+  const reg = await findRegistrationById(registrationId);
   if (!reg) {
     throw new NotFound('Registration not found');
   }
@@ -126,7 +113,7 @@ export function cancelRegistration(userId, registrationId, now = new Date()) {
     throw new NotAllowed('Not authorized to cancel this registration');
   }
 
-  const event = findEventById(reg.event_id);
+  const event = await findEventById(reg.event_id);
   if (event) {
     const deadline = getDeadlineDate(event.date);
     if (now > deadline) {
@@ -134,5 +121,5 @@ export function cancelRegistration(userId, registrationId, now = new Date()) {
     }
   }
 
-  deleteRegistrationById(registrationId);
+  await deleteRegistrationById(registrationId);
 }

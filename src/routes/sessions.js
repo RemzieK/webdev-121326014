@@ -27,7 +27,7 @@ function handleServiceError(err, res) {
 }
 
 export function setupSessionRoutes(app) {
-  app.get('/api/events/:id', (req, res) => {
+  app.get('/api/events/:id', async (req, res) => {
     if (!req.user) {
       return res.status(401).json({ success: false, message: 'Unauthorized' });
     }
@@ -36,31 +36,31 @@ export function setupSessionRoutes(app) {
       return res.status(404).json({ success: false, message: 'Not found' });
     }
     try {
-      const event = getSessionDetails(req.user, eventId);
+      const event = await getSessionDetails(req.user, eventId);
       return res.json({ success: true, event });
     } catch (err) {
       return handleServiceError(err, res);
     }
   });
 
-  app.get('/api/registrations', (req, res) => {
+  app.get('/api/registrations', async (req, res) => {
     if (!req.user) {
       return res.status(401).json({ success: false, message: 'Unauthorized' });
     }
     try {
-      const registrations = listMyRegistrations(req.user);
+      const registrations = await listMyRegistrations(req.user);
       return res.json({ success: true, registrations });
     } catch (err) {
       return handleServiceError(err, res);
     }
   });
 
-  app.get('/api/club/registrations', (req, res) => {
+  app.get('/api/club/registrations', async (req, res) => {
     if (!req.user) {
       return res.status(401).json({ success: false, message: 'Unauthorized' });
     }
     try {
-      const events = listClubRegistrations(req.user);
+      const events = await listClubRegistrations(req.user);
       return res.json({ success: true, events });
     } catch (err) {
       return handleServiceError(err, res);

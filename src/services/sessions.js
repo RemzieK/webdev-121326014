@@ -20,11 +20,11 @@ function getMondayOfWeek(dateObj) {
   return monday.toISOString().split('T')[0];
 }
 
-export function resolveCaller(email) {
+export async function resolveCaller(email) {
   if (!email) {
     throw new NotAllowed('No email provided');
   }
-  const user = getUserByEmail(email);
+  const user = await getUserByEmail(email);
   if (!user) {
     throw new NotAllowed('User not found');
   }
@@ -36,7 +36,7 @@ export function resolveCaller(email) {
   };
 }
 
-export function listUpcomingSessions(user, week, now = new Date()) {
+export async function listUpcomingSessions(user, week, now = new Date()) {
   let mondayStr = week;
   if (!mondayStr) {
     mondayStr = getMondayOfWeek(now);
@@ -56,7 +56,7 @@ export function listUpcomingSessions(user, week, now = new Date()) {
   const sundayDate = new Date(mondayDate.getTime() + 6 * 24 * 60 * 60 * 1000);
   const sundayStr = sundayDate.toISOString().split('T')[0];
 
-  const events = findEventsForWeek(mondayStr, sundayStr, user.id);
+  const events = await findEventsForWeek(mondayStr, sundayStr, user.id);
   return events.map(event => ({
     id: event.id,
     club_id: event.club_id,
@@ -73,20 +73,20 @@ export function listUpcomingSessions(user, week, now = new Date()) {
   }));
 }
 
-export function getSessionDetails(user, eventId) {
-  const event = findEventById(eventId);
+export async function getSessionDetails(user, eventId) {
+  const event = await findEventById(eventId);
   if (!event) {
     throw new NotFound('Event not found');
   }
   if (!event.is_published) {
-    const ownerEvents = user.role === 'club_owner' ? findEventsByClubOwner(user.id) : [];
+    const ownerEvents = user.role === 'club_owner' ? await findEventsByClubOwner(user.id) : [];
     const isOwner = ownerEvents.some(e => e.id === event.id);
     if (!isOwner) {
       throw new NotFound('Event not found');
     }
   }
 
-  const regCount = countRegistrationsForEvent(eventId);
+  const regCount = await countRegistrationsForEvent(eventId);
   const available_places = Math.max(0, event.capacity - regCount);
 
   return {
@@ -104,11 +104,11 @@ export function getSessionDetails(user, eventId) {
   };
 }
 
-export function listMyRegistrations(user) {
+export async function listMyRegistrations(user) {
   if (!user || user.role !== 'student') {
     throw new NotAllowed('Only students can view personal registrations');
   }
-  const regs = findRegistrationsByUserWithEventData(user.id);
+  const regs = await findRegistrationsByUserWithEventData(user.id);
   return regs.map(r => ({
     event_id: r.event_id,
     name: r.name,
@@ -120,28 +120,29 @@ export function listMyRegistrations(user) {
   }));
 }
 
-export function listClubRegistrations(user, now = new Date()) {
+export async function listClubRegistrations(user, now = new Date()) {
   if (!user || user.role !== 'club_owner') {
     throw new NotAllowed('Only club owners can view club registrations');
   }
-  const events = findEventsByClubOwner(user.id);
+  const events = await findEventsByClubOwner(user.id);
   const nowObj = new Date(now);
 
-  return events.map(event => {
+  const result = [];
+  for (const event of events) {
     const deadline = getDeadlineDate(event.date);
     const deadlineObj = new Date(deadline);
     const hasPassed = nowObj > deadlineObj;
 
     let regs = [];
     if (hasPassed) {
-      const dbRegs = findRegistrationsByEventWithUser(event.id);
+      const dbRegs = await findRegistrationsByEventWithUser(event.id);
       regs = dbRegs.map(r => ({
         email: r.email,
         study_level: r.study_level
       }));
     }
 
-    return {
+    result.push({
       event_id: event.id,
       club_id: event.club_id,
       name: event.name,
@@ -153,6 +154,7 @@ export function listClubRegistrations(user, now = new Date()) {
       capacity: event.capacity,
       is_published: event.is_published,
       registrations: regs
-    };
-  });
+    });
+  }
+  return result;
 }

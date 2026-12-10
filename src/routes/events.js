@@ -18,14 +18,14 @@ export function setupEventRoutes(app) {
     return res.status(404).send('Events page not found');
   });
 
-  app.get('/api/events', (req, res) => {
+  app.get('/api/events', async (req, res) => {
     if (!req.user) {
       return res.status(401).json({ success: false, message: 'Unauthorized' });
     }
     try {
       const events = req.query.week
-        ? listUpcomingSessions(req.user, req.query.week)
-        : getUpcomingEvents(undefined, req.user.id);
+        ? await listUpcomingSessions(req.user, req.query.week)
+        : await getUpcomingEvents(undefined, req.user.id);
       return res.json({ success: true, events });
     } catch (err) {
       if (err instanceof Validation) {

@@ -1,7 +1,7 @@
 import { registerForSession, cancelRegistration, NotFound, NotAllowed, Conflict } from '../services/registrations.js';
 
 export function setupRegistrationRoutes(app) {
-  app.post('/api/events/:id/registrations', (req, res) => {
+  app.post('/api/events/:id/registrations', async (req, res) => {
     if (!req.user) {
       return res.status(401).json({ success: false, message: 'Unauthorized' });
     }
@@ -12,7 +12,7 @@ export function setupRegistrationRoutes(app) {
     }
 
     try {
-      const regId = registerForSession(req.user.id, eventId, new Date());
+      const regId = await registerForSession(req.user.id, eventId, new Date());
       return res.status(201).json({ id: regId });
     } catch (err) {
       if (err instanceof NotFound) {
@@ -29,7 +29,7 @@ export function setupRegistrationRoutes(app) {
     }
   });
 
-  app.delete('/api/registrations/:id', (req, res) => {
+  app.delete('/api/registrations/:id', async (req, res) => {
     if (!req.user) {
       return res.status(401).json({ success: false, message: 'Unauthorized' });
     }
@@ -40,7 +40,7 @@ export function setupRegistrationRoutes(app) {
     }
 
     try {
-      cancelRegistration(req.user.id, registrationId, new Date());
+      await cancelRegistration(req.user.id, registrationId, new Date());
       return res.status(204).send();
     } catch (err) {
       if (err instanceof NotFound) {

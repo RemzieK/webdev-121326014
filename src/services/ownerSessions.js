@@ -9,7 +9,7 @@ export async function createSession(user, fields, now = new Date(), { describe =
     throw new NotAllowed('Only club owners can create sessions');
   }
 
-  const club = findClubById(fields?.club_id);
+  const club = await findClubById(fields?.club_id);
   if (!club) {
     throw new NotFound('Club not found');
   }
@@ -72,7 +72,7 @@ export async function createSession(user, fields, now = new Date(), { describe =
     });
   }
 
-  const eventId = insertEvent({
+  const eventId = await insertEvent({
     club_id: club.id,
     name: fields.name.trim(),
     date: fields.date,
@@ -85,7 +85,7 @@ export async function createSession(user, fields, now = new Date(), { describe =
   });
 
   return {
-    event: findEventById(eventId),
+    event: await findEventById(eventId),
     suggestion
   };
 }
@@ -95,12 +95,12 @@ export async function updateSession(user, eventId, fields, now = new Date()) {
     throw new NotAllowed('Only club owners can update sessions');
   }
 
-  const event = findEventById(eventId);
+  const event = await findEventById(eventId);
   if (!event) {
     throw new NotFound('Event not found');
   }
 
-  const club = findClubById(event.club_id);
+  const club = await findClubById(event.club_id);
   if (!club || club.owner_id !== user.id) {
     throw new NotAllowed('Not owner of this event club');
   }
@@ -155,7 +155,7 @@ export async function updateSession(user, eventId, fields, now = new Date()) {
     if (!Number.isInteger(capNum) || capNum < 1) {
       throw new Validation('Invalid capacity');
     }
-    const regCount = countRegistrationsForEvent(eventId);
+    const regCount = await countRegistrationsForEvent(eventId);
     if (capNum < regCount) {
       throw new Validation('Capacity cannot be below current number of registrations');
     }
@@ -168,8 +168,8 @@ export async function updateSession(user, eventId, fields, now = new Date()) {
     }
   }
 
-  updateEvent(eventId, updateFields);
-  return findEventById(eventId);
+  await updateEvent(eventId, updateFields);
+  return await findEventById(eventId);
 }
 
 export async function cancelSession(user, eventId) {
@@ -177,15 +177,15 @@ export async function cancelSession(user, eventId) {
     throw new NotAllowed('Only club owners can cancel sessions');
   }
 
-  const event = findEventById(eventId);
+  const event = await findEventById(eventId);
   if (!event) {
     throw new NotFound('Event not found');
   }
 
-  const club = findClubById(event.club_id);
+  const club = await findClubById(event.club_id);
   if (!club || club.owner_id !== user.id) {
     throw new NotAllowed('Not owner of this event club');
   }
 
-  setEventPublished(eventId, 0);
+  await setEventPublished(eventId, 0);
 }

@@ -24,7 +24,7 @@ export function verifyPassword(password, storedHash) {
 }
 
 export async function authenticateUser(email, password) {
-  const user = findUserByEmail(email);
+  const user = await findUserByEmail(email);
   if (!user) {
     return { success: false, message: 'Invalid email or password.' };
   }
@@ -41,7 +41,7 @@ export async function signInWithGoogle(profile) {
   const { sub, email, email_verified } = profile;
 
   // 1. Find by google_id first
-  const existingByGoogle = findUserByGoogleId(sub);
+  const existingByGoogle = await findUserByGoogleId(sub);
   if (existingByGoogle) {
     return {
       id: existingByGoogle.id,
@@ -52,12 +52,12 @@ export async function signInWithGoogle(profile) {
   }
 
   // 2. Find existing account by email
-  const existingByEmail = findUserByEmail(email);
+  const existingByEmail = await findUserByEmail(email);
   if (existingByEmail) {
     if (email_verified !== true) {
       throw new Validation('Email not verified');
     }
-    updateUserGoogleId(existingByEmail.id, sub);
+    await updateUserGoogleId(existingByEmail.id, sub);
     return {
       id: existingByEmail.id,
       email: existingByEmail.email,
@@ -71,14 +71,14 @@ export async function signInWithGoogle(profile) {
     throw new Validation('Email not verified');
   }
 
-  const newId = createGoogleUser({
+  const newId = await createGoogleUser({
     email,
     googleId: sub,
     role: 'student',
     studyLevel: null
   });
 
-  const newUser = findUserById(newId);
+  const newUser = await findUserById(newId);
   return {
     id: newUser.id,
     email: newUser.email,
