@@ -1,49 +1,48 @@
+import './lib/testDb.mjs';
 import test from 'node:test';
 import assert from 'node:assert';
-import os from 'node:os';
-import path from 'node:path';
-import crypto from 'node:crypto';
+import { pool, cleanDb } from './lib/testDb.mjs';
 
-const tmpDbPath = path.join(os.tmpdir(), `test-owner-sessions-${Date.now()}-${crypto.randomUUID()}.sqlite`);
-process.env.DATABASE_PATH = tmpDbPath;
 process.env.SESSION_SECRET = 'test-session-secret';
-
-const dbModule = await import('../src/data/db.js');
-const db = dbModule.default;
-dbModule.runMigrations();
 
 const { NotFound, NotAllowed, Conflict, getDeadlineDate } = await import('../src/services/registrations.js');
 const { Validation } = await import('../src/services/sessions.js');
 const { createSession, updateSession, cancelSession } = await import('../src/services/ownerSessions.js');
 
-function seedTestData() {
-  db.exec('DELETE FROM registrations;');
-  db.exec('DELETE FROM events;');
-  db.exec('DELETE FROM clubs;');
-  db.exec('DELETE FROM users;');
+test.after(async () => {
+  await pool.end();
+});
+
+async function seedTestData() {
+  await cleanDb();
 
   const hash = 'salt:hash';
-  const insertUser = db.prepare('INSERT INTO users (email, password_hash, role, study_level) VALUES (?, ?, ?, ?)');
-  const studentId = insertUser.run('student@uni.edu', hash, 'student', 'Undergraduate').lastInsertRowid;
-  const owner1Id = insertUser.run('owner1@uni.edu', hash, 'club_owner', null).lastInsertRowid;
-  const owner2Id = insertUser.run('owner2@uni.edu', hash, 'club_owner', null).lastInsertRowid;
+  const studentRes = await pool.query('INSERT INTO users (email, password_hash, role, study_level) VALUES ($1, $2, $3, $4) RETURNING id', ['student@uni.edu', hash, 'student', 'Undergraduate']);
+  const studentId = studentRes.rows[0].id;
 
-  const insertClub = db.prepare('INSERT INTO clubs (name, owner_id) VALUES (?, ?)');
-  const club1Id = insertClub.run('Club One', owner1Id).lastInsertRowid;
-  const club2Id = insertClub.run('Club Two', owner2Id).lastInsertRowid;
+  const owner1Res = await pool.query('INSERT INTO users (email, password_hash, role, study_level) VALUES ($1, $2, $3, $4) RETURNING id', ['owner1@uni.edu', hash, 'club_owner', null]);
+  const owner1Id = owner1Res.rows[0].id;
 
-  const insertEvent = db.prepare('INSERT INTO events (club_id, name, date, day, time, room, capacity, is_published, description) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+  const owner2Res = await pool.query('INSERT INTO users (email, password_hash, role, study_level) VALUES ($1, $2, $3, $4) RETURNING id', ['owner2@uni.edu', hash, 'club_owner', null]);
+  const owner2Id = owner2Res.rows[0].id;
+
+  const club1Res = await pool.query('INSERT INTO clubs (name, owner_id) VALUES ($1, $2) RETURNING id', ['Club One', owner1Id]);
+  const club1Id = club1Res.rows[0].id;
+
+  const club2Res = await pool.query('INSERT INTO clubs (name, owner_id) VALUES ($1, $2) RETURNING id', ['Club Two', owner2Id]);
+  const club2Id = club2Res.rows[0].id;
+
+  const eventRes = await pool.query('INSERT INTO events (club_id, name, date, day, time, room, capacity, is_published, description) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id', [club1Id, 'Existing Session', '2050-06-06', 'Monday', '10:00', 'Room A', 30, 1, 'Desc']);
   // 2050-06-06 is Monday
-  const eventId = insertEvent.run(club1Id, 'Existing Session', '2050-06-06', 'Monday', '10:00', 'Room A', 30, 1, 'Desc').lastInsertRowid;
+  const eventId = eventRes.rows[0].id;
 
-  const insertReg = db.prepare('INSERT INTO registrations (user_id, event_id, registered_at) VALUES (?, ?, ?)');
-  insertReg.run(studentId, eventId, '2050-06-01T10:00:00Z');
+  await pool.query('INSERT INTO registrations (user_id, event_id, registered_at) VALUES ($1, $2, $3)', [studentId, eventId, '2050-06-01T10:00:00Z']);
 
   return { studentId, owner1Id, owner2Id, club1Id, club2Id, eventId };
 }
 
 test('AC-1 an owner creates a session of their own club and a row appears in events', async () => {
-  const { owner1Id, club1Id } = seedTestData();
+  const { owner1Id, club1Id } = await seedTestData();
   const owner = { id: owner1Id, role: 'club_owner', email: 'owner1@uni.edu' };
   const now = new Date('2050-05-01T12:00:00Z');
   const fakeDescribe = async () => ({ text: 'Model desc', source: 'model' });
@@ -63,14 +62,15 @@ test('AC-1 an owner creates a session of their own club and a row appears in eve
   assert.ok(result.event);
   assert.strictEqual(result.event.name, 'New Session');
 
-  const row = db.prepare('SELECT * FROM events WHERE id = ?').get(result.event.id);
+  const rowRes = await pool.query('SELECT * FROM events WHERE id = $1', [result.event.id]);
+  const row = rowRes.rows[0];
   assert.ok(row);
   assert.strictEqual(row.name, 'New Session');
   assert.strictEqual(row.description, 'Manual desc');
 });
 
 test('AC-1 a past date, a wrong weekday, a bad time and capacity 0 are each a Validation error', async () => {
-  const { owner1Id, club1Id } = seedTestData();
+  const { owner1Id, club1Id } = await seedTestData();
   const owner = { id: owner1Id, role: 'club_owner', email: 'owner1@uni.edu' };
   const now = new Date('2050-05-20T12:00:00Z');
   const fakeDescribe = async () => ({ text: 'Desc', source: 'model' });
@@ -101,7 +101,7 @@ test('AC-1 a past date, a wrong weekday, a bad time and capacity 0 are each a Va
 });
 
 test('AC-1 an unknown club gives NotFound', async () => {
-  const { owner1Id } = seedTestData();
+  const { owner1Id } = await seedTestData();
   const owner = { id: owner1Id, role: 'club_owner', email: 'owner1@uni.edu' };
   const now = new Date('2050-05-20T12:00:00Z');
   const fakeDescribe = async () => ({ text: 'Desc', source: 'model' });
@@ -113,7 +113,7 @@ test('AC-1 an unknown club gives NotFound', async () => {
 });
 
 test('AC-10 a student gets NotAllowed', async () => {
-  const { studentId, club1Id } = seedTestData();
+  const { studentId, club1Id } = await seedTestData();
   const student = { id: studentId, role: 'student', email: 'student@uni.edu' };
   const now = new Date('2050-05-20T12:00:00Z');
   const fakeDescribe = async () => ({ text: 'Desc', source: 'model' });
@@ -125,7 +125,7 @@ test('AC-10 a student gets NotAllowed', async () => {
 });
 
 test('AC-10 an owner of another club gets NotAllowed on create, update and cancel', async () => {
-  const { owner2Id, club1Id, eventId } = seedTestData();
+  const { owner2Id, club1Id, eventId } = await seedTestData();
   const owner2 = { id: owner2Id, role: 'club_owner', email: 'owner2@uni.edu' };
   const now = new Date('2050-05-20T12:00:00Z');
   const fakeDescribe = async () => ({ text: 'Desc', source: 'model' });
@@ -150,19 +150,20 @@ test('AC-10 an owner of another club gets NotAllowed on create, update and cance
 });
 
 test('AC-8 an owner updates room and time and the row changes', async () => {
-  const { owner1Id, eventId } = seedTestData();
+  const { owner1Id, eventId } = await seedTestData();
   const owner = { id: owner1Id, role: 'club_owner', email: 'owner1@uni.edu' };
   const now = new Date('2050-05-20T12:00:00Z');
 
   await updateSession(owner, eventId, { room: 'Updated Room', time: '11:00' }, now);
 
-  const row = db.prepare('SELECT * FROM events WHERE id = ?').get(eventId);
+  const rowRes = await pool.query('SELECT * FROM events WHERE id = $1', [eventId]);
+  const row = rowRes.rows[0];
   assert.strictEqual(row.room, 'Updated Room');
   assert.strictEqual(row.time, '11:00');
 });
 
 test('AC-8 capacity below the number of registrations gives Validation', async () => {
-  const { owner1Id, eventId } = seedTestData();
+  const { owner1Id, eventId } = await seedTestData();
   const owner = { id: owner1Id, role: 'club_owner', email: 'owner1@uni.edu' };
   const now = new Date('2050-05-20T12:00:00Z');
 
@@ -174,10 +175,9 @@ test('AC-8 capacity below the number of registrations gives Validation', async (
 });
 
 test('AC-8 an edit after the registration deadline gives Conflict', async () => {
-  const { owner1Id, eventId } = seedTestData();
+  const { owner1Id, eventId } = await seedTestData();
   const owner = { id: owner1Id, role: 'club_owner', email: 'owner1@uni.edu' };
-  // Deadline for 2050-06-06 is Friday 2050-06-03 18:00 Europe/Sofia
-  const afterDeadline = new Date('2050-06-03T17:00:00Z'); // after deadline in Sofia (UTC+3 in June -> 15:00 UTC is 18:00 Sofia? Let's use 2050-06-03T16:00:00Z which is 19:00 Sofia)
+  const afterDeadline = new Date('2050-06-03T17:00:00Z');
   const deadline = getDeadlineDate('2050-06-06');
   const pastDeadline = new Date(deadline.getTime() + 1000);
 
@@ -188,25 +188,28 @@ test('AC-8 an edit after the registration deadline gives Conflict', async () => 
 });
 
 test('AC-8 cancel sets is_published to 0, keeps the registrations and works twice', async () => {
-  const { owner1Id, eventId, studentId } = seedTestData();
+  const { owner1Id, eventId, studentId } = await seedTestData();
   const owner = { id: owner1Id, role: 'club_owner', email: 'owner1@uni.edu' };
 
   await cancelSession(owner, eventId);
 
-  const eventRow = db.prepare('SELECT is_published FROM events WHERE id = ?').get(eventId);
+  const eventRowRes = await pool.query('SELECT is_published FROM events WHERE id = $1', [eventId]);
+  const eventRow = eventRowRes.rows[0];
   assert.strictEqual(eventRow.is_published, 0);
 
-  const regCount = db.prepare('SELECT COUNT(*) as count FROM registrations WHERE event_id = ?').get(eventId).count;
+  const regCountRes = await pool.query('SELECT COUNT(*) as count FROM registrations WHERE event_id = $1', [eventId]);
+  const regCount = parseInt(regCountRes.rows[0].count, 10);
   assert.strictEqual(regCount, 1);
 
   // Works twice (idempotent / 24 / no error)
   await cancelSession(owner, eventId);
-  const eventRow2 = db.prepare('SELECT is_published FROM events WHERE id = ?').get(eventId);
+  const eventRow2Res = await pool.query('SELECT is_published FROM events WHERE id = $1', [eventId]);
+  const eventRow2 = eventRow2Res.rows[0];
   assert.strictEqual(eventRow2.is_published, 0);
 });
 
 test('AC-12 without a description the suggestion comes from the fake and is not stored', async () => {
-  const { owner1Id, club1Id } = seedTestData();
+  const { owner1Id, club1Id } = await seedTestData();
   const owner = { id: owner1Id, role: 'club_owner', email: 'owner1@uni.edu' };
   const now = new Date('2050-05-20T12:00:00Z');
   const fakeDescribe = async () => ({ text: 'Suggested AI Desc', source: 'model' });
@@ -216,12 +219,13 @@ test('AC-12 without a description the suggestion comes from the fake and is not 
   assert.strictEqual(result.suggestion.text, 'Suggested AI Desc');
   assert.strictEqual(result.suggestion.source, 'model');
 
-  const row = db.prepare('SELECT description FROM events WHERE id = ?').get(result.event.id);
+  const rowRes = await pool.query('SELECT description FROM events WHERE id = $1', [result.event.id]);
+  const row = rowRes.rows[0];
   assert.strictEqual(row.description, null);
 });
 
 test('AC-12 when the fake returns source fallback the session is still created', async () => {
-  const { owner1Id, club1Id } = seedTestData();
+  const { owner1Id, club1Id } = await seedTestData();
   const owner = { id: owner1Id, role: 'club_owner', email: 'owner1@uni.edu' };
   const now = new Date('2050-05-20T12:00:00Z');
   const fakeDescribe = async () => ({ text: 'Fallback desc', source: 'fallback' });
@@ -233,7 +237,7 @@ test('AC-12 when the fake returns source fallback the session is still created',
 });
 
 test('AC-12 with fields.description that text is stored and the fake is not called', async () => {
-  const { owner1Id, club1Id } = seedTestData();
+  const { owner1Id, club1Id } = await seedTestData();
   const owner = { id: owner1Id, role: 'club_owner', email: 'owner1@uni.edu' };
   const now = new Date('2050-05-20T12:00:00Z');
   let called = false;
@@ -245,6 +249,7 @@ test('AC-12 with fields.description that text is stored and the fake is not call
   const result = await createSession(owner, { club_id: club1Id, name: 'S', date: '2050-06-06', day: 'Monday', time: '10:00', room: 'A', capacity: 10, description: 'Explicit desc' }, now, { describe: fakeDescribe });
 
   assert.strictEqual(called, false);
-  const row = db.prepare('SELECT description FROM events WHERE id = ?').get(result.event.id);
+  const rowRes = await pool.query('SELECT description FROM events WHERE id = $1', [result.event.id]);
+  const row = rowRes.rows[0];
   assert.strictEqual(row.description, 'Explicit desc');
 });

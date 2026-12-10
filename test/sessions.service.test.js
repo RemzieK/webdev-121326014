@@ -1,17 +1,9 @@
+import './lib/testDb.mjs';
 import test from 'node:test';
 import assert from 'node:assert';
-import os from 'node:os';
-import path from 'node:path';
-import crypto from 'node:crypto';
-import fs from 'node:fs';
+import { pool, cleanDb } from './lib/testDb.mjs';
 
-const tmpDbPath = path.join(os.tmpdir(), `test-sessions-service-${Date.now()}-${crypto.randomUUID()}.sqlite`);
-process.env.DATABASE_PATH = tmpDbPath;
 process.env.SESSION_SECRET = 'test-session-secret';
-
-const dbModule = await import('../src/data/db.js');
-const db = dbModule.default;
-dbModule.runMigrations();
 
 const {
   listUpcomingSessions,
@@ -24,42 +16,54 @@ const {
   Validation
 } = await import('../src/services/sessions.js');
 
-function seedTestData() {
-  db.exec('DELETE FROM registrations;');
-  db.exec('DELETE FROM events;');
-  db.exec('DELETE FROM clubs;');
-  db.exec('DELETE FROM users;');
+test.after(async () => {
+  await pool.end();
+});
+
+async function seedTestData() {
+  await cleanDb();
 
   const hash = 'salt:hash';
-  const insertUser = db.prepare('INSERT INTO users (email, password_hash, role, study_level) VALUES (?, ?, ?, ?)');
-  const student1Id = insertUser.run('student1@uni.edu', hash, 'student', 'Undergraduate').lastInsertRowid;
-  const student2Id = insertUser.run('student2@uni.edu', hash, 'student', 'Graduate').lastInsertRowid;
-  const owner1Id = insertUser.run('owner1@uni.edu', hash, 'club_owner', null).lastInsertRowid;
-  const owner2Id = insertUser.run('owner2@uni.edu', hash, 'club_owner', null).lastInsertRowid;
+  const userRes1 = await pool.query('INSERT INTO users (email, password_hash, role, study_level) VALUES ($1, $2, $3, $4) RETURNING id', ['student1@uni.edu', hash, 'student', 'Undergraduate']);
+  const student1Id = userRes1.rows[0].id;
 
-  const insertClub = db.prepare('INSERT INTO clubs (name, owner_id) VALUES (?, ?)');
-  const club1Id = insertClub.run('Club One', owner1Id).lastInsertRowid;
-  const club2Id = insertClub.run('Club Two', owner2Id).lastInsertRowid;
+  const userRes2 = await pool.query('INSERT INTO users (email, password_hash, role, study_level) VALUES ($1, $2, $3, $4) RETURNING id', ['student2@uni.edu', hash, 'student', 'Graduate']);
+  const student2Id = userRes2.rows[0].id;
 
-  const insertEvent = db.prepare('INSERT INTO events (club_id, name, date, day, time, room, capacity, is_published) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+  const userRes3 = await pool.query('INSERT INTO users (email, password_hash, role, study_level) VALUES ($1, $2, $3, $4) RETURNING id', ['owner1@uni.edu', hash, 'club_owner', null]);
+  const owner1Id = userRes3.rows[0].id;
+
+  const userRes4 = await pool.query('INSERT INTO users (email, password_hash, role, study_level) VALUES ($1, $2, $3, $4) RETURNING id', ['owner2@uni.edu', hash, 'club_owner', null]);
+  const owner2Id = userRes4.rows[0].id;
+
+  const clubRes1 = await pool.query('INSERT INTO clubs (name, owner_id) VALUES ($1, $2) RETURNING id', ['Club One', owner1Id]);
+  const club1Id = clubRes1.rows[0].id;
+
+  const clubRes2 = await pool.query('INSERT INTO clubs (name, owner_id) VALUES ($1, $2) RETURNING id', ['Club Two', owner2Id]);
+  const club2Id = clubRes2.rows[0].id;
+
   // Session on 2050-06-06 (Monday). Deadline is Friday 2050-06-03 18:00 Europe/Sofia.
-  const event1Id = insertEvent.run(club1Id, 'Session One', '2050-06-06', 'Monday', '10:00', 'Room A', 30, 1).lastInsertRowid;
-  // Event on 2050-06-13 (next week)
-  const event2Id = insertEvent.run(club1Id, 'Session Two Next Week', '2050-06-13', 'Monday', '10:00', 'Room B', 30, 1).lastInsertRowid;
-  // Club 2 event on 2050-06-06
-  const event3Id = insertEvent.run(club2Id, 'Club Two Session', '2050-06-06', 'Monday', '12:00', 'Room C', 30, 1).lastInsertRowid;
+  const eventRes1 = await pool.query('INSERT INTO events (club_id, name, date, day, time, room, capacity, is_published) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id', [club1Id, 'Session One', '2050-06-06', 'Monday', '10:00', 'Room A', 30, 1]);
+  const event1Id = eventRes1.rows[0].id;
 
-  const insertReg = db.prepare('INSERT INTO registrations (user_id, event_id, registered_at) VALUES (?, ?, ?)');
-  insertReg.run(student1Id, event1Id, '2050-06-01T10:00:00Z');
-  insertReg.run(student2Id, event1Id, '2050-06-01T11:00:00Z');
-  insertReg.run(student1Id, event3Id, '2050-06-01T12:00:00Z');
+  // Event on 2050-06-13 (next week)
+  const eventRes2 = await pool.query('INSERT INTO events (club_id, name, date, day, time, room, capacity, is_published) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id', [club1Id, 'Session Two Next Week', '2050-06-13', 'Monday', '10:00', 'Room B', 30, 1]);
+  const event2Id = eventRes2.rows[0].id;
+
+  // Club 2 event on 2050-06-06
+  const eventRes3 = await pool.query('INSERT INTO events (club_id, name, date, day, time, room, capacity, is_published) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id', [club2Id, 'Club Two Session', '2050-06-06', 'Monday', '12:00', 'Room C', 30, 1]);
+  const event3Id = eventRes3.rows[0].id;
+
+  await pool.query('INSERT INTO registrations (user_id, event_id, registered_at) VALUES ($1, $2, $3)', [student1Id, event1Id, '2050-06-01T10:00:00Z']);
+  await pool.query('INSERT INTO registrations (user_id, event_id, registered_at) VALUES ($1, $2, $3)', [student2Id, event1Id, '2050-06-01T11:00:00Z']);
+  await pool.query('INSERT INTO registrations (user_id, event_id, registered_at) VALUES ($1, $2, $3)', [student1Id, event3Id, '2050-06-01T12:00:00Z']);
 
   return { student1Id, student2Id, owner1Id, owner2Id, club1Id, club2Id, event1Id, event2Id, event3Id };
 }
 
 test('AC-2 upcoming sessions have club name, date, time, room and available places', async () => {
-  const { owner1Id } = seedTestData();
-  const caller = resolveCaller('student1@uni.edu');
+  const { owner1Id } = await seedTestData();
+  const caller = await resolveCaller('student1@uni.edu');
   const now = new Date('2050-05-20T12:00:00Z');
 
   const sessions = await listUpcomingSessions(caller, '2050-06-06', now);
@@ -80,8 +84,8 @@ test('AC-2 upcoming sessions have club name, date, time, room and available plac
 });
 
 test('AC-7 club owner gets names and study levels only for sessions whose deadline has passed, and not for others', async () => {
-  const seed = seedTestData();
-  const owner = resolveCaller('owner1@uni.edu');
+  const seed = await seedTestData();
+  const owner = await resolveCaller('owner1@uni.edu');
 
   // Before deadline: 2050-05-20T12:00:00Z (deadline is Friday 2050-06-03 18:00 Europe/Sofia)
   const beforeNow = new Date('2050-05-20T12:00:00Z');
@@ -104,9 +108,9 @@ test('AC-7 club owner gets names and study levels only for sessions whose deadli
 });
 
 test('AC-7 club owner never sees registrations of another owner\'s club', async () => {
-  seedTestData();
-  const owner1 = resolveCaller('owner1@uni.edu');
-  const owner2 = resolveCaller('owner2@uni.edu');
+  await seedTestData();
+  const owner1 = await resolveCaller('owner1@uni.edu');
+  const owner2 = await resolveCaller('owner2@uni.edu');
   const afterNow = new Date('2050-06-04T12:00:00Z');
 
   const regs1 = await listClubRegistrations(owner1, afterNow);
@@ -125,8 +129,8 @@ test('AC-7 club owner never sees registrations of another owner\'s club', async 
 });
 
 test('AC-7 a student gets NotAllowed when calling listClubRegistrations', async () => {
-  seedTestData();
-  const student = resolveCaller('student1@uni.edu');
+  await seedTestData();
+  const student = await resolveCaller('student1@uni.edu');
   const now = new Date('2050-06-04T12:00:00Z');
 
   await assert.rejects(
@@ -136,8 +140,8 @@ test('AC-7 a student gets NotAllowed when calling listClubRegistrations', async 
 });
 
 test('AC-9 a student sees only their own registrations', async () => {
-  seedTestData();
-  const student1 = resolveCaller('student1@uni.edu');
+  await seedTestData();
+  const student1 = await resolveCaller('student1@uni.edu');
   const regs = await listMyRegistrations(student1);
 
   assert.strictEqual(regs.length, 2);
@@ -151,8 +155,8 @@ test('AC-9 a student sees only their own registrations', async () => {
 });
 
 test('AC-9 a club owner gets NotAllowed when calling listMyRegistrations', async () => {
-  seedTestData();
-  const owner = resolveCaller('owner1@uni.edu');
+  await seedTestData();
+  const owner = await resolveCaller('owner1@uni.edu');
 
   await assert.rejects(
     async () => await listMyRegistrations(owner),
@@ -161,8 +165,8 @@ test('AC-9 a club owner gets NotAllowed when calling listMyRegistrations', async
 });
 
 test('Error cases: unknown event, unknown email, invalid week', async () => {
-  seedTestData();
-  const student = resolveCaller('student1@uni.edu');
+  await seedTestData();
+  const student = await resolveCaller('student1@uni.edu');
   const now = new Date('2050-05-20T12:00:00Z');
 
   // Unknown event gives NotFound
@@ -171,9 +175,9 @@ test('Error cases: unknown event, unknown email, invalid week', async () => {
     NotFound
   );
 
-  // Unknown email gives NotAllowed (synchronous resolveCaller)
-  assert.throws(
-    () => resolveCaller('unknown@uni.edu'),
+  // Unknown email gives NotAllowed
+  await assert.rejects(
+    async () => await resolveCaller('unknown@uni.edu'),
     NotAllowed
   );
 

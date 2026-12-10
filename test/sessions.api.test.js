@@ -1,17 +1,10 @@
+import './lib/testDb.mjs';
 import test from 'node:test';
 import assert from 'node:assert';
-import os from 'node:os';
-import path from 'node:path';
 import crypto from 'node:crypto';
+import { pool, cleanDb } from './lib/testDb.mjs';
 
-const tmpDbPath = path.join(os.tmpdir(), `test-sessions-api-${Date.now()}-${crypto.randomUUID()}.sqlite`);
-process.env.DATABASE_PATH = tmpDbPath;
 process.env.SESSION_SECRET = 'test-session-secret';
-process.env.NODE_ENV = 'test';
-
-const dbModule = await import('../src/data/db.js');
-const db = dbModule.default;
-dbModule.runMigrations();
 
 const appModule = await import('../src/server.js');
 const app = appModule.default;
@@ -31,7 +24,9 @@ test.before(async () => {
 
 test.after(async () => {
   await new Promise((resolve) => {
-    server.close(resolve);
+    server.close(() => {
+      pool.end().then(resolve);
+    });
   });
 });
 
@@ -41,38 +36,48 @@ function hashPassword(password) {
   return `${salt}:${derivedKey.toString('hex')}`;
 }
 
-function seedTestData() {
-  db.exec('DELETE FROM registrations;');
-  db.exec('DELETE FROM events;');
-  db.exec('DELETE FROM clubs;');
-  db.exec('DELETE FROM users;');
+async function seedTestData() {
+  await cleanDb();
 
   const hash = hashPassword('password123');
-  const insertUser = db.prepare('INSERT INTO users (email, password_hash, role, study_level) VALUES (?, ?, ?, ?)');
-  const student1Id = insertUser.run('student1@uni.edu', hash, 'student', 'Undergraduate').lastInsertRowid;
-  const student2Id = insertUser.run('student2@uni.edu', hash, 'student', 'Graduate').lastInsertRowid;
-  const owner1Id = insertUser.run('owner1@uni.edu', hash, 'club_owner', null).lastInsertRowid;
-  const owner2Id = insertUser.run('owner2@uni.edu', hash, 'club_owner', null).lastInsertRowid;
+  const userRes1 = await pool.query('INSERT INTO users (email, password_hash, role, study_level) VALUES ($1, $2, $3, $4) RETURNING id', ['student1@uni.edu', hash, 'student', 'Undergraduate']);
+  const student1Id = userRes1.rows[0].id;
 
-  const insertClub = db.prepare('INSERT INTO clubs (name, owner_id) VALUES (?, ?)');
-  const club1Id = insertClub.run('Club One', owner1Id).lastInsertRowid;
-  const club2Id = insertClub.run('Club Two', owner2Id).lastInsertRowid;
+  const userRes2 = await pool.query('INSERT INTO users (email, password_hash, role, study_level) VALUES ($1, $2, $3, $4) RETURNING id', ['student2@uni.edu', hash, 'student', 'Graduate']);
+  const student2Id = userRes2.rows[0].id;
 
-  const insertEvent = db.prepare('INSERT INTO events (club_id, name, date, day, time, room, capacity, is_published) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+  const userRes3 = await pool.query('INSERT INTO users (email, password_hash, role, study_level) VALUES ($1, $2, $3, $4) RETURNING id', ['owner1@uni.edu', hash, 'club_owner', null]);
+  const owner1Id = userRes3.rows[0].id;
+
+  const userRes4 = await pool.query('INSERT INTO users (email, password_hash, role, study_level) VALUES ($1, $2, $3, $4) RETURNING id', ['owner2@uni.edu', hash, 'club_owner', null]);
+  const owner2Id = userRes4.rows[0].id;
+
+  const clubRes1 = await pool.query('INSERT INTO clubs (name, owner_id) VALUES ($1, $2) RETURNING id', ['Club One', owner1Id]);
+  const club1Id = clubRes1.rows[0].id;
+
+  const clubRes2 = await pool.query('INSERT INTO clubs (name, owner_id) VALUES ($1, $2) RETURNING id', ['Club Two', owner2Id]);
+  const club2Id = clubRes2.rows[0].id;
+
   // Published event on 2050-06-06 (Monday)
-  const event1Id = insertEvent.run(club1Id, 'Session One', '2050-06-06', 'Monday', '10:00', 'Room A', 30, 1).lastInsertRowid;
-  // Unpublished event on 2050-06-06
-  const unpublishedEventId = insertEvent.run(club1Id, 'Unpublished Session', '2050-06-06', 'Monday', '11:00', 'Room B', 30, 0).lastInsertRowid;
-  // Past event on 2020-01-06 (Monday) for Club One
-  const pastEventId = insertEvent.run(club1Id, 'Past Session', '2020-01-06', 'Monday', '10:00', 'Room C', 30, 1).lastInsertRowid;
-  // Club Two past event
-  const club2PastEventId = insertEvent.run(club2Id, 'Club Two Past Session', '2020-01-06', 'Monday', '10:00', 'Room D', 30, 1).lastInsertRowid;
+  const eventRes1 = await pool.query('INSERT INTO events (club_id, name, date, day, time, room, capacity, is_published) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id', [club1Id, 'Session One', '2050-06-06', 'Monday', '10:00', 'Room A', 30, 1]);
+  const event1Id = eventRes1.rows[0].id;
 
-  const insertReg = db.prepare('INSERT INTO registrations (user_id, event_id, registered_at) VALUES (?, ?, ?)');
-  insertReg.run(student1Id, event1Id, '2050-06-01T10:00:00Z');
-  insertReg.run(student2Id, event1Id, '2050-06-01T11:00:00Z');
-  insertReg.run(student1Id, pastEventId, '2020-01-02T10:00:00Z');
-  insertReg.run(student2Id, club2PastEventId, '2020-01-02T10:00:00Z');
+  // Unpublished event on 2050-06-06
+  const eventRes2 = await pool.query('INSERT INTO events (club_id, name, date, day, time, room, capacity, is_published) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id', [club1Id, 'Unpublished Session', '2050-06-06', 'Monday', '11:00', 'Room B', 30, 0]);
+  const unpublishedEventId = eventRes2.rows[0].id;
+
+  // Past event on 2020-01-06 (Monday) for Club One
+  const eventRes3 = await pool.query('INSERT INTO events (club_id, name, date, day, time, room, capacity, is_published) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id', [club1Id, 'Past Session', '2020-01-06', 'Monday', '10:00', 'Room C', 30, 1]);
+  const pastEventId = eventRes3.rows[0].id;
+
+  // Club Two past event
+  const eventRes4 = await pool.query('INSERT INTO events (club_id, name, date, day, time, room, capacity, is_published) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id', [club2Id, 'Club Two Past Session', '2020-01-06', 'Monday', '10:00', 'Room D', 30, 1]);
+  const club2PastEventId = eventRes4.rows[0].id;
+
+  await pool.query('INSERT INTO registrations (user_id, event_id, registered_at) VALUES ($1, $2, $3)', [student1Id, event1Id, '2050-06-01T10:00:00Z']);
+  await pool.query('INSERT INTO registrations (user_id, event_id, registered_at) VALUES ($1, $2, $3)', [student2Id, event1Id, '2050-06-01T11:00:00Z']);
+  await pool.query('INSERT INTO registrations (user_id, event_id, registered_at) VALUES ($1, $2, $3)', [student1Id, pastEventId, '2020-01-02T10:00:00Z']);
+  await pool.query('INSERT INTO registrations (user_id, event_id, registered_at) VALUES ($1, $2, $3)', [student2Id, club2PastEventId, '2020-01-02T10:00:00Z']);
 
   return { student1Id, student2Id, owner1Id, owner2Id, club1Id, club2Id, event1Id, unpublishedEventId, pastEventId, club2PastEventId };
 }
@@ -88,7 +93,7 @@ async function login(email, password = 'password123') {
 }
 
 test('AC-2 GET /api/events?week=2050-06-06 returns only that week\'s sessions with available_places', async () => {
-  seedTestData();
+  await seedTestData();
   const cookie = await login('student1@uni.edu');
 
   const res = await fetch(`${baseUrl}/api/events?week=2050-06-06`, {
@@ -104,7 +109,7 @@ test('AC-2 GET /api/events?week=2050-06-06 returns only that week\'s sessions wi
 });
 
 test('AC-2 invalid week gives 422', async () => {
-  seedTestData();
+  await seedTestData();
   const cookie = await login('student1@uni.edu');
 
   const res = await fetch(`${baseUrl}/api/events?week=not-a-date`, {
@@ -114,7 +119,7 @@ test('AC-2 invalid week gives 422', async () => {
 });
 
 test('AC-2 GET /api/events/:id gives 200 for a published event, 404 for a missing or unpublished one (for a non-owner), 200 for club owner for unpublished, and no password_hash', async () => {
-  const { event1Id, unpublishedEventId } = seedTestData();
+  const { event1Id, unpublishedEventId } = await seedTestData();
   const studentCookie = await login('student1@uni.edu');
   const ownerCookie = await login('owner1@uni.edu');
 
@@ -156,7 +161,7 @@ test('AC-2 GET /api/events/:id gives 200 for a published event, 404 for a missin
 });
 
 test('AC-9 GET /api/registrations gives 200 with the student\'s own registrations, 403 for a club owner, 401 without a session, and no extra keys or other student data', async () => {
-  seedTestData();
+  await seedTestData();
   const student1Cookie = await login('student1@uni.edu');
   const ownerCookie = await login('owner1@uni.edu');
 
@@ -190,7 +195,7 @@ test('AC-9 GET /api/registrations gives 200 with the student\'s own registration
 });
 
 test('AC-7 GET /api/club/registrations gives 200 for the owner of the club, 403 for a student, 401 without a session', async () => {
-  seedTestData();
+  await seedTestData();
   const owner1Cookie = await login('owner1@uni.edu');
   const studentCookie = await login('student1@uni.edu');
 
