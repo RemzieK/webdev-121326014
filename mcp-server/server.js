@@ -91,17 +91,17 @@ async function handle(msg){
             if(name === 'list_upcoming_sessions' || name === 'list_my_registrations' || name === 'list_club_registrations'){
                 try {
                     const svc = await getSessionsService();
-                    const caller = svc.resolveCaller(process.env.MCP_USER_EMAIL);
+                    const caller = await svc.resolveCaller(process.env.MCP_USER_EMAIL);
                     if(name === 'list_upcoming_sessions'){
-                        const res = svc.listUpcomingSessions(caller, args.week);
+                        const res = await svc.listUpcomingSessions(caller, args.week);
                         return textResult(msg.id, JSON.stringify(res), false);
                     }
                     if(name === 'list_my_registrations'){
-                        const res = svc.listMyRegistrations(caller);
+                        const res = await svc.listMyRegistrations(caller);
                         return textResult(msg.id, JSON.stringify(res), false);
                     }
                     if(name === 'list_club_registrations'){
-                        const res = svc.listClubRegistrations(caller);
+                        const res = await svc.listClubRegistrations(caller);
                         return textResult(msg.id, JSON.stringify(res), false);
                     }
                 } catch(err) {
@@ -121,14 +121,17 @@ async function handle(msg){
 }
 
 const rl = readline.createInterface({input:process.stdin});
+let queue = Promise.resolve();
 
-rl.on('line', async (line) =>{
-    console.error('got: ' + line);
-    try {
-        const msg = JSON.parse(line);
-        const reply = await handle(msg);
-        if(reply) send(reply);
-    } catch(err) {
-        console.error('parse error: ' + err.message);
-    }
+rl.on('line', (line) =>{
+    queue = queue.then(async () => {
+        console.error('got: ' + line);
+        try {
+            const msg = JSON.parse(line);
+            const reply = await handle(msg);
+            if(reply) send(reply);
+        } catch(err) {
+            console.error('parse error: ' + err.message);
+        }
+    });
 });

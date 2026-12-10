@@ -9,9 +9,9 @@ import { setupEventRoutes } from './routes/events.js';
 import { setupRegistrationRoutes } from './routes/registrations.js';
 import { setupSessionRoutes } from './routes/sessions.js';
 
-// Ensure migrations and seeding run at startup synchronously and in correct order
-runMigrations();
-seedDatabase();
+// Ensure migrations and seeding run at startup and in correct order
+await runMigrations();
+await seedDatabase();
 
 const app = express();
 const PORT = process.env.PORT || 3000;
