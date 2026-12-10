@@ -1,17 +1,10 @@
+import './lib/testDb.mjs';
 import test from 'node:test';
 import assert from 'node:assert';
-import os from 'node:os';
-import path from 'node:path';
 import crypto from 'node:crypto';
+import { pool, cleanDb } from './lib/testDb.mjs';
 
-const tmpDbPath = path.join(os.tmpdir(), `test-auth-api-${Date.now()}-${crypto.randomUUID()}.sqlite`);
-process.env.DATABASE_PATH = tmpDbPath;
 process.env.SESSION_SECRET = 'test-session-secret';
-process.env.NODE_ENV = 'test';
-
-const dbModule = await import('../src/data/db.js');
-const db = dbModule.default;
-dbModule.runMigrations();
 
 const appModule = await import('../src/server.js');
 const app = appModule.default;
@@ -31,7 +24,9 @@ test.before(async () => {
 
 test.after(async () => {
   await new Promise((resolve) => {
-    server.close(resolve);
+    server.close(() => {
+      pool.end().then(resolve);
+    });
   });
 });
 
@@ -41,19 +36,18 @@ function hashPassword(password) {
   return `${salt}:${derivedKey.toString('hex')}`;
 }
 
-function seedTestData() {
-  db.exec('DELETE FROM registrations;');
-  db.exec('DELETE FROM events;');
-  db.exec('DELETE FROM clubs;');
-  db.exec('DELETE FROM users;');
+async function seedTestData() {
+  await cleanDb();
 
   const hash = hashPassword('password123');
-  const insertUser = db.prepare('INSERT INTO users (email, password_hash, role, study_level) VALUES (?, ?, ?, ?)');
-  insertUser.run('student@uni.edu', hash, 'student', 'Undergraduate');
+  await pool.query(
+    'INSERT INTO users (email, password_hash, role, study_level) VALUES ($1, $2, $3, $4)',
+    ['student@uni.edu', hash, 'student', 'Undergraduate']
+  );
 }
 
 test('AC-14 valid login succeeds and the page redirects to /events', async () => {
-  seedTestData();
+  await seedTestData();
 
   const res = await fetch(`${baseUrl}/api/auth/login`, {
     method: 'POST',
@@ -72,7 +66,7 @@ test('AC-14 valid login succeeds and the page redirects to /events', async () =>
 });
 
 test('AC-16 wrong password and unknown e-mail get the same message and stay unauthenticated', async () => {
-  seedTestData();
+  await seedTestData();
 
   // Wrong password
   const resWrongPass = await fetch(`${baseUrl}/api/auth/login`, {
