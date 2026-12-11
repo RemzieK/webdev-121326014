@@ -2,12 +2,13 @@ import './config.js';
 import express from 'express';
 import cookieParser from 'cookie-parser';
 import path from 'node:path';
-import { runMigrations } from './data/db.js';
+import { runMigrations, checkHealth } from './data/db.js';
 import { seedDatabase } from './data/seed.js';
 import { setupAuthRoutes } from './routes/auth.js';
 import { setupEventRoutes } from './routes/events.js';
 import { setupRegistrationRoutes } from './routes/registrations.js';
 import { setupSessionRoutes } from './routes/sessions.js';
+import { notFound, errorHandler, createHealthHandler } from './middleware/errors.js';
 
 // Ensure migrations and seeding run at startup and in correct order
 await runMigrations();
@@ -15,6 +16,8 @@ await seedDatabase();
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+
+app.get('/health', createHealthHandler(checkHealth));
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
@@ -39,6 +42,9 @@ setupSessionRoutes(app);
 app.get('/', (req, res) => {
   res.redirect('/login');
 });
+
+app.use(notFound);
+app.use(errorHandler);
 
 if (process.env.NODE_ENV !== 'test') {
   app.listen(PORT, () => {

@@ -11,6 +11,11 @@ pool.on('error', (err) => {
   console.error('Unexpected error on idle client', err);
 });
 
+export async function checkHealth() {
+  await pool.query('SELECT 1');
+  return true;
+}
+
 export async function runMigrations() {
   const client = await pool.connect();
   try {
