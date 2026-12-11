@@ -27,7 +27,7 @@ function makeHash(password) {
   return `${salt}:${key}`;
 }
 
-test.skip('createSessionToken throws when SESSION_SECRET is not set', () => {
+test('createSessionToken throws when SESSION_SECRET is not set', () => {
   withSecret(undefined, () => {
     assert.throws(() => createSessionToken(1), /SESSION_SECRET is not set/);
   });
@@ -55,7 +55,7 @@ test('a valid session token gives back the user id', () => {
   });
 });
 
-test.skip('a token signed with another secret is rejected', () => {
+test('a token signed with another secret is rejected', () => {
   let token;
   withSecret('secret-one', () => { token = createSessionToken(7); });
   withSecret('secret-two', () => {
@@ -85,7 +85,7 @@ test('a token with a signature of the wrong length is rejected', () => {
   });
 });
 
-test.skip('an expired token is rejected', (t) => {
+test('an expired token is rejected', (t) => {
   withSecret('test-secret', () => {
     const token = createSessionToken(5);
     const realNow = Date.now();
