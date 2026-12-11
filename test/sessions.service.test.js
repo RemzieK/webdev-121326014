@@ -68,7 +68,7 @@ test('AC-2 upcoming sessions have club name, date, time, room and available plac
 
   const sessions = await listUpcomingSessions(caller, '2050-06-06', now);
   assert.ok(sessions.length > 0);
-  
+
   // Verify event on 2050-06-13 is not returned for week 2050-06-06
   const weekDates = sessions.map(s => s.date);
   assert.strictEqual(weekDates.includes('2050-06-13'), false);
@@ -186,4 +186,51 @@ test('Error cases: unknown event, unknown email, invalid week', async () => {
     async () => await listUpcomingSessions(student, 'not-a-week', now),
     Validation
   );
+});
+test('resolveCaller with an empty e-mail gives NotAllowed', async () => {
+  await assert.rejects(
+    async () => await resolveCaller(''),
+    (err) => err instanceof NotAllowed && err.message === 'No email provided'
+  );
+});
+
+test('listUpcomingSessions with a date that is not a Monday gives Validation', async () => {
+  const caller = { id: 1, role: 'student' };
+  // 2050-06-07 is a Tuesday
+  await assert.rejects(
+    async () => await listUpcomingSessions(caller, '2050-06-07'),
+    (err) => err instanceof Validation && err.message === 'Invalid week date or not a Monday'
+  );
+  // wrong format and non-string week
+  await assert.rejects(async () => await listUpcomingSessions(caller, '2050-6-6'), Validation);
+  await assert.rejects(async () => await listUpcomingSessions(caller, 20500606), Validation);
+});
+
+test('listUpcomingSessions without a week uses the Monday of the current week, also on a Sunday', async () => {
+  const { event1Id } = await seedTestData();
+  const caller = await resolveCaller('student1@uni.edu');
+
+  // 2050-06-08 is a Wednesday, 2050-06-12 is a Sunday: both belong to the week of Monday 2050-06-06
+  for (const now of ['2050-06-08T10:00:00Z', '2050-06-12T10:00:00Z']) {
+    const sessions = await listUpcomingSessions(caller, undefined, new Date(now));
+    const ids = sessions.map((s) => s.id);
+    assert.ok(ids.includes(event1Id), `Session One must be listed for now=${now}`);
+    assert.ok(sessions.every((s) => s.date === '2050-06-06'), 'only that week is returned');
+  }
+});
+
+test('getSessionDetails: an unpublished event is hidden from students but visible to its owner', async () => {
+  const { event1Id } = await seedTestData();
+  await pool.query('UPDATE events SET is_published = 0 WHERE id = $1', [event1Id]);
+
+  const student = await resolveCaller('student1@uni.edu');
+  const owner1 = await resolveCaller('owner1@uni.edu');
+  const owner2 = await resolveCaller('owner2@uni.edu');
+
+  await assert.rejects(async () => await getSessionDetails(student, event1Id), NotFound);
+  await assert.rejects(async () => await getSessionDetails(owner2, event1Id), NotFound);
+
+  const details = await getSessionDetails(owner1, event1Id);
+  assert.strictEqual(details.id, event1Id);
+  assert.strictEqual(details.available_places, 28);
 });

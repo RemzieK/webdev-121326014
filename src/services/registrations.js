@@ -37,7 +37,7 @@ export function getDeadlineDate(eventDateStr) {
   }).format(sampleDate);
 
   const daysMap = { Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 7 };
-  const wday = daysMap[weekdayStr] || 1;
+  const wday = daysMap[weekdayStr];
 
   const mondayThisWeek = new Date(sampleDate.getTime() - (wday - 1) * 24 * 60 * 60 * 1000);
   const mondayPriorWeek = new Date(mondayThisWeek.getTime() - 7 * 24 * 60 * 60 * 1000);
@@ -60,7 +60,7 @@ export function getDeadlineDate(eventDateStr) {
 
   const parts = dtf.formatToParts(guess);
   const getPart = (type) => parseInt(parts.find(p => p.type === type).value, 10);
-  
+
   const localY = getPart('year');
   const localM = getPart('month');
   const localD = getPart('day');

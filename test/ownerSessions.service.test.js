@@ -253,3 +253,134 @@ test('AC-12 with fields.description that text is stored and the fake is not call
   const row = rowRes.rows[0];
   assert.strictEqual(row.description, 'Explicit desc');
 });
+const goodFields = (club1Id, over = {}) => ({
+  club_id: club1Id, name: 'S', date: '2050-06-06', day: 'Monday',
+  time: '10:00', room: 'A', capacity: 10, description: 'd', ...over
+});
+
+test('createSession rejects each invalid field with its own Validation message', async () => {
+  const { owner1Id, club1Id } = await seedTestData();
+  const owner = { id: owner1Id, role: 'club_owner', email: 'owner1@uni.edu' };
+  const now = new Date('2050-05-20T12:00:00Z');
+  const cases = [
+    [{ name: '   ' }, 'Invalid name'],
+    [{ name: 5 }, 'Invalid name'],
+    [{ date: '2050-6-6' }, 'Invalid date format'],
+    [{ date: undefined }, 'Invalid date format'],
+    [{ date: '2050-02-30' }, 'Invalid real date'],
+    [{ room: '  ' }, 'Invalid room'],
+    [{ room: undefined }, 'Invalid room'],
+    [{ time: undefined }, 'Invalid time format'],
+    [{ capacity: 1.5 }, 'Invalid capacity']
+  ];
+  for (const [over, message] of cases) {
+    await assert.rejects(
+      async () => await createSession(owner, goodFields(club1Id, over), now),
+      (err) => err instanceof Validation && err.message === message,
+      message
+    );
+  }
+});
+
+test('createSession with a whitespace description asks the describer, and is_published 0 is kept', async () => {
+  const { owner1Id, club1Id } = await seedTestData();
+  const owner = { id: owner1Id, role: 'club_owner', email: 'owner1@uni.edu' };
+  const now = new Date('2050-05-20T12:00:00Z');
+  let called = 0;
+  const describe = async () => { called++; return { text: 'x', source: 'model' }; };
+
+  const result = await createSession(
+    owner,
+    goodFields(club1Id, { description: '   ', is_published: 0 }),
+    now,
+    { describe }
+  );
+  assert.strictEqual(called, 1);
+  assert.strictEqual(result.event.is_published, 0);
+  assert.strictEqual(result.event.description, null);
+});
+
+test('createSession with no fields at all gives NotFound for the club', async () => {
+  const { owner1Id } = await seedTestData();
+  const owner = { id: owner1Id, role: 'club_owner', email: 'owner1@uni.edu' };
+  await assert.rejects(async () => await createSession(owner, undefined), NotFound);
+});
+
+test('updateSession: a student gets NotAllowed and a missing event gives NotFound', async () => {
+  const { studentId, owner1Id, eventId } = await seedTestData();
+  const student = { id: studentId, role: 'student' };
+  const owner = { id: owner1Id, role: 'club_owner' };
+  const now = new Date('2050-05-20T12:00:00Z');
+  await assert.rejects(async () => await updateSession(student, eventId, { room: 'X' }, now), NotAllowed);
+  await assert.rejects(async () => await updateSession(owner, 999999, { room: 'X' }, now), NotFound);
+});
+
+test('updateSession rejects each invalid field with its own Validation message', async () => {
+  const { owner1Id, eventId } = await seedTestData();
+  const owner = { id: owner1Id, role: 'club_owner' };
+  const now = new Date('2050-05-20T12:00:00Z');
+  const cases = [
+    [{ name: '  ' }, 'Invalid name'],
+    [{ date: '2050-6-6' }, 'Invalid date format'],
+    [{ date: '2050-02-30' }, 'Invalid real date'],
+    [{ date: '2050-05-01', day: 'Sunday' }, 'Date cannot be in the past'],
+    [{ date: '2050-06-06', day: 'Tuesday' }, 'Day does not match date weekday'],
+    [{ time: '25:00' }, 'Invalid time format'],
+    [{ room: '  ' }, 'Invalid room'],
+    [{ capacity: 0 }, 'Invalid capacity']
+  ];
+  for (const [fields, message] of cases) {
+    await assert.rejects(
+      async () => await updateSession(owner, eventId, fields, now),
+      (err) => err instanceof Validation && err.message === message,
+      message
+    );
+  }
+});
+
+test('updateSession with a valid date and matching day, and with only a description, changes the row', async () => {
+  const { owner1Id, eventId } = await seedTestData();
+  const owner = { id: owner1Id, role: 'club_owner' };
+  const now = new Date('2050-05-20T12:00:00Z');
+
+  const moved = await updateSession(owner, eventId, { date: '2050-06-13', day: 'Monday' }, now);
+  assert.strictEqual(moved.date, '2050-06-13');
+
+  const described = await updateSession(owner, eventId, { description: '  New text  ' }, now);
+  assert.strictEqual(described.description, 'New text');
+});
+
+test('cancelSession: a student gets NotAllowed and a missing event gives NotFound', async () => {
+  const { studentId, owner1Id, eventId } = await seedTestData();
+  await assert.rejects(async () => await cancelSession({ id: studentId, role: 'student' }, eventId), NotAllowed);
+  await assert.rejects(async () => await cancelSession({ id: owner1Id, role: 'club_owner' }, 999999), NotFound);
+});
+test('updateSession: a valid capacity that is below the current registrations gives Validation and keeps the old capacity', async () => {
+  const { owner1Id, eventId } = await seedTestData();
+  const owner = { id: owner1Id, role: 'club_owner' };
+  const now = new Date('2050-05-20T12:00:00Z');
+
+  // The seed has one registration. Add a second student so 2 are registered.
+  const hash = 'salt:hash';
+  const second = await pool.query(
+    'INSERT INTO users (email, password_hash, role, study_level) VALUES ($1, $2, $3, $4) RETURNING id',
+    ['student2@uni.edu', hash, 'student', 'Graduate']
+  );
+  await pool.query(
+    'INSERT INTO registrations (user_id, event_id, registered_at) VALUES ($1, $2, $3)',
+    [second.rows[0].id, eventId, '2050-06-01T11:00:00Z']
+  );
+
+  await assert.rejects(
+    async () => await updateSession(owner, eventId, { capacity: 1 }, now),
+    (err) => err instanceof Validation &&
+      err.message === 'Capacity cannot be below current number of registrations'
+  );
+
+  const row = await pool.query('SELECT capacity FROM events WHERE id = $1', [eventId]);
+  assert.strictEqual(row.rows[0].capacity, 30);
+
+  // Exactly equal to the number of registrations is allowed.
+  const updated = await updateSession(owner, eventId, { capacity: 2 }, now);
+  assert.strictEqual(updated.capacity, 2);
+});

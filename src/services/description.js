@@ -40,9 +40,10 @@ export async function suggestDescription(details, { client, apiKey = process.env
   const notesClean = sanitizeNotes(details?.notes);
   const prompt = `Name: ${details?.name || ''}\nCategory: ${details?.category || ''}\nDate: ${details?.date || ''}\nLocation: ${details?.location || ''}\nNotes: ${notesClean}`;
 
-  const controller = new AbortController();
+    const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
+  let rawText;
   try {
     const clientPromise = Promise.resolve().then(() => actualClient(prompt, controller.signal));
     const timeoutPromise = new Promise((_, reject) => {
@@ -50,19 +51,17 @@ export async function suggestDescription(details, { client, apiKey = process.env
         reject(new Error('Timeout or aborted'));
       }, { once: true });
     });
-
-    const rawText = await Promise.race([clientPromise, timeoutPromise]);
-    clearTimeout(timer);
-
-    if (typeof rawText !== 'string' || !rawText.trim() || rawText.length > 600) {
-      return { text: getFallback(details), source: 'fallback' };
-    }
-
-    return { text: rawText, source: 'model' };
+    rawText = await Promise.race([clientPromise, timeoutPromise]);
   } catch (err) {
-    clearTimeout(timer);
     return { text: getFallback(details), source: 'fallback' };
   } finally {
     clearTimeout(timer);
   }
+
+  if (typeof rawText !== 'string' || !rawText.trim() || rawText.length > 600) {
+    return { text: getFallback(details), source: 'fallback' };
+  }
+
+  return { text: rawText, source: 'model' };
 }
+

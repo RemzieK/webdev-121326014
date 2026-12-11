@@ -25,3 +25,6 @@ One row per agent session. In Gemini CLI, type `/stats` before you quit and copy
 | 2026-12-09 | Gemini CLI (gemini-3.5-flash-lite) search secrets | 353,681 | 6,363 (287,331 cache reads) |---| 0 (free tier) |
 | 2026-12-10 | Gemini CLI (gemini-3.5-flash-lite) change to postgres | 3,319,507 | 21,779 (3,045,269 cache reads) |---| 0 (free tier) |
 | 2026-12-10 | Gemini CLI (gemini-3.5-flash-lite) tests for postgres | 4,180,953 | 65,765 (3,431,052 cache reads) |---| 0 (free tier) |
+| 2026-12-11 | Gemini CLI (gemini-3.5-flash-lite) /health, 404 and error handling | 429,753 | 6,337 (363,590 cache reads) |---| 0 (free tier) |
+| 2026-12-11 | Gemini CLI (gemini-3.5-flash-lite) dockerfile and .dockerignore | 129,387 | 685 (93,298 cache reads) |---| 0 (free tier) |
+| 2026-12-11 | Gemini CLI (gemini-3.5-flash-lite) coverage job | 155,778 | 3,612 (101,516 cache reads) |---| 0 (free tier) |

@@ -46,7 +46,7 @@ async function seedTestData() {
 test('AC-22 AC-3 success creates one row', async () => {
   const { student1Id, eventId } = await seedTestData();
   const now = new Date('2026-12-10T12:00:00Z');
-  
+
   const regId = await registerForSession(student1Id, eventId, now);
   assert.ok(regId);
 
@@ -120,7 +120,7 @@ test('AC-28 AC-5 own cancel before deadline deletes the row', async () => {
   const now = new Date('2026-12-10T12:00:00Z');
 
   const regId = await registerForSession(student1Id, eventId, now);
-  
+
   await cancelRegistration(student1Id, regId, now);
 
   const regRes = await pool.query('SELECT * FROM registrations WHERE id = $1', [regId]);
@@ -189,4 +189,36 @@ test('concurrent registrations for a capacity-1 event: one succeeds, one gets Co
   assert.strictEqual(successes.length, 1);
   assert.strictEqual(rejections.length, 1);
   assert.ok(rejections[0].reason instanceof Conflict);
+});
+test('registration is refused with NotFound when the locked insert finds no event', async (t) => {
+  const { student1Id, eventId } = await seedTestData();
+  const now = new Date('2026-12-10T12:00:00Z');
+
+  const statements = [];
+  let released = 0;
+  const fakeClient = {
+    query: async (sql) => {
+      statements.push(sql);
+      return { rows: [] };            // BEGIN, the FOR UPDATE lookup and ROLLBACK all answer "nothing"
+    },
+    release: () => { released++; }
+  };
+    const realConnect = pool.connect.bind(pool);
+  t.mock.method(pool, 'connect', (...args) => {
+    if (typeof args[0] === 'function') return realConnect(...args);
+    return Promise.resolve(fakeClient);
+  });
+
+  await assert.rejects(
+    async () => await registerForSession(student1Id, eventId, now),
+    (err) => err instanceof NotFound && err.message === 'Event not found'
+  );
+
+  assert.ok(statements.some((s) => s.includes('FOR UPDATE')), 'the locked lookup must run');
+  assert.strictEqual(statements.at(-1), 'ROLLBACK', 'the transaction must be rolled back');
+  assert.strictEqual(released, 1, 'the connection must be released');
+
+  t.mock.restoreAll();
+  const countRes = await pool.query('SELECT COUNT(*) AS count FROM registrations WHERE event_id = $1', [eventId]);
+  assert.strictEqual(parseInt(countRes.rows[0].count, 10), 0);
 });
