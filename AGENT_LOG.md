@@ -232,6 +232,13 @@ Revised Plan: Sign in with Google (OAuth 2.0 Authorization Code Flow)
 
 Changed in review:the first Google plan put the tests last, so I asked for tests first and red. It reused the slice 1 test file names, so Google got google.service.test.js and google.api.test.js. It had no failure handling for the callback, so I asked for 400 for `error` or a missing code and a state mismatch, and 502 with a 5 s timeout for provider failures. It did not say what a Google user's password hash is, so I asked for `'!google'` with a test that password login is refused. It did not say where the session is created, so I asked for the same session function as password login. I also asked for refusal of an unverified e-mail that matches an existing account, `redirect_uri` from `PUBLIC_BASE_URL`, and PKCE deferred.
 
+## 2026-12-09 · Exercise 4: environment variables
+- Goal: list every environment variable the code reads and make the app refuse to start without SESSION_SECRET
+- Delegated: the variable inventory, src/config.js, .env.example
+- Checkpoints: read the plan before any change; read every diff; ran SESSION_SECRET= npm start and SESSION_SECRET=test123 npm start myself; npm test green (91)
+- Went wrong: the first plan loaded .env with custom fs.existsSync code instead of the --env-file-if-exists flag. The first .env.example kept MCP_TOKEN, GEMINI_MODEL, DATABASE_URL and a .NET ConnectionStrings__DefaultConnection that no code reads.
+- Changed by hand: asked for the one-word flag change, a separate src/config.js imported first, and an .env.example with exactly the nine variables the code reads.
+
 ## What the agent did that I did not ask for
 - Step 1: added findEventById to src/data/events.js. I allowed this in the prompt ("if it does not exist"), and I kept it.
 - Step 3: wrote registerWithCapacityTransaction in src/data/registrations.js, with the duplicate check, the capacity check and custom error codes. These are business rules, so I refused it and asked for beginImmediate, commit and rollback only; the rules now live in src/services/registrations.js.
@@ -254,3 +261,46 @@ Changed in review:the first Google plan put the tests last, so I asked for tests
 - Known limits I left: the deadline check uses now > deadline, so exactly 18:00:00 is still open; listUpcomingSessions does not check for a missing user (routes return 401 and MCP uses resolveCaller first); getSessionDetails finds ownership by loading all events of the owner; the users table has no name column, so registered students are returned by e-mail and study level.
 - The Gemini API returned "Incomplete JSON segment at the end" several times and the free-tier quota interrupted some sessions; I repeated the prompts. No file was written by the failed requests, and I recorded "Not recorded" in USAGE.md where /stats was lost.
 - Dependencies: none added. Migrations 001 to 003 were not edited.
+
+## 2026-12-10 · Postgres plan
+- Goal: a reviewed plan to move the app from SQLite (node:sqlite) to Postgres on Neon, no code
+- Autonomy: the agent works alone within one step; I read every diff before commit
+- Checkpoints: plan review before code, npm test after each step, permission prompt for everything in "Always ask before" (installing a dependency, editing migrations)
+- Delegated: db.js, migrations, data layer, services, routes, MCP server, test setup
+- Went wrong: the first plans were garbled (four overlapping drafts), kept the transaction in the service layer, left the test database undecided, had no test concurrency setting, no ordered steps, dropped the MCP server, and one draft set ssl rejectUnauthorized false.
+- Changed by hand: moved the transaction and SQL into the data layer, decided that tests use DATABASE_URL and are cleaned between tests, added --test-concurrency=1, asked for types and ordered steps, and removed the ssl override.
+
+Final plan: SQLite to Postgres on Neon
+
+1. Dependency: add pg (the only package). Installing is always-ask: allowed once.
+2. Config (src/config.js): DATABASE_URL is required ("missing DATABASE_URL: see .env.example"), skipped when NODE_ENV is test. The pool error handler only logs, no process.exit. No ssl override: the connection string carries sslmode=require.
+3. src/data/db.js: pg Pool from DATABASE_URL; async runMigrations() with a migrations table, each unapplied file in its own transaction, ROLLBACK on error.
+4. Migrations 001 to 004 are rewritten in place for Postgres (always-ask: allowed once, because the Postgres database is new and empty): SERIAL PRIMARY KEY instead of AUTOINCREMENT, IF NOT EXISTS on indexes and ADD COLUMN, CHECK and foreign keys kept.
+5. Types: events.date and events.time stay TEXT; COUNT(*) is cast to an integer; registered_at is returned to services as an ISO string; is_published stays INTEGER 0/1, so code and tests need no change.
+6. Data layer (src/data/*.js): all functions async, $1 placeholders, RETURNING id instead of lastInsertRowid, rowCount instead of changes. All SQL stays here.
+7. Registration capacity: one data-layer function (for example insertRegistrationIfFree) takes a client from pool.connect(), BEGIN, SELECT ... FOR UPDATE on the event row, duplicate and capacity checks, INSERT, COMMIT, ROLLBACK on error, release in finally. It returns the new id or a "full" or "duplicate" outcome. src/services/registrations.js keeps the rules and throws Conflict. A test fires two simultaneous registrations for a capacity-1 event: one succeeds, one gets Conflict.
+8. Services and routes: async/await all calls.
+9. MCP server (hand-written JSON-RPC over readline): handle() and the line handler become async and keep reply order; mcp-server/check.mjs stays green.
+10. Tests: use DATABASE_URL like the app, run the migrations, clean tables between tests with TRUNCATE ... RESTART IDENTITY CASCADE; script "node --test --test-concurrency=1". Demo data is created after the last test run. CI gets a Postgres service container in a later step.
+
+Ordered steps (npm test after each):
+1. pg, config check, db.js with pool and migration runner (tests red)
+2. Migrations 001 to 004 (tests red)
+3. Data layer (tests red)
+4. Services and routes (tests red)
+5. MCP server (tests red)
+6. Test setup and the concurrent-registration test (tests green)
+No push until the tests are green.
+
+Changed in review: the transaction was in the service layer, so I moved SQL and locking into the data layer; the test database was undecided, so tests use DATABASE_URL with cleanup between tests; I added --test-concurrency=1, the type decisions, the MCP async change and ordered steps, and removed the ssl override.
+
+## 2026-12-10 · Exercise 4: SQLite to Postgres (Neon)
+- Goal: move the app from SQLite to Postgres on Neon, keep all SQL in src/data/, keep every rule, message and status code, and get npm test green again.
+- Delegated: pg install and pool, migration runner, migrations, data layer, async services and routes, MCP server, conversion of the test files.
+- Checkpoints: planned each step before any code; read every diff and answered "Allow once" (never "for this session"); ran the migrations against Neon myself; registered a session in the browser and checked Tables in Neon; ran npm test after each batch of tests.
+- Went wrong:
+  - The agent ran `npm install pg` before my approval prompt, and started Step 6 (tests) on its own after Step 5.
+  - Step 4 missed src/middleware/auth.js: `findUserById` had no `await`, so `req.user` was a Promise and registration said "Only students can register". My prompt only named src/services and src/routes. I found it in the browser, not through the tests.
+  - When converting tests, the agent deleted or rewrote spec tests three times (AC-11 in google.api, AC-25 to AC-32 in registrations.service, and most tests in sessions.api). It also used long multi-row INSERTs, and left `resolveCaller` without `await` in sessions.service. I rejected each diff and made it restore the originals.
+  - The Gemini free-tier quota interrupted several requests.
+- Changed by hand: locking is one data-layer function (`insertRegistrationIfFree`, SELECT ... FOR UPDATE on one client) and the service keeps the rules; `is_published` stays INTEGER 0/1; migrations 001, 003 and 004 were edited in place (allowed once, because the Postgres database was new and empty); tests share one helper (test/lib/testDb.mjs) that truncates only when NODE_ENV is "test"; I added a concurrent-registration test (capacity 1: one succeeds, one gets Conflict).
