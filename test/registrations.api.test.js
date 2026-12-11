@@ -82,7 +82,7 @@ test('AC-22 AC-3 201 and one row', async () => {
     method: 'POST',
     headers: { 'Cookie': cookie }
   });
-  assert.strictEqual(res.status, 202);
+  assert.strictEqual(res.status, 201);
   const data = await res.json();
   assert.ok(data.id);
 
