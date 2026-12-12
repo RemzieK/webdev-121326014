@@ -32,10 +32,13 @@ window.UniClubs = (() => {
     setTimeout(() => t.remove(), 4000);
   }
 
-  // No /me route exists: students get 200 here, club owners get 403.
   async function getRole() {
-    const { status } = await api('/api/registrations');
-    return status === 200 ? 'student' : status === 403 ? 'club_owner' : null;
+    try {
+      const { status } = await api('/api/registrations');
+      return status === 200 ? 'student' : status === 403 ? 'club_owner' : null;
+    } catch (e) {
+      return null;
+    }
   }
 
    async function mountNav(active) {
