@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dashboard - UniClubs</title>
+  <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+  <div id="nav"></div>
+  <main>
+    <h1>Club dashboard</h1>
+    <p class="lead">Create, edit and cancel your club's sessions.</p>
+
+    <section class="card">
+      <h3 id="form-title">New session</h3>
+      <form id="session-form">
+        <div id="club-row" hidden><label for="club">Club id</label><input id="club" type="number" min="1"></div>
+        <label for="name">Name</label><input id="name" required>
+        <div class="grid">
+          <div><label for="date">Date</label><input id="date" type="date" required></div>
+          <div><label for="day">Day</label><input id="day" readonly placeholder="from the date"></div>
+          <div><label for="time">Time</label><input id="time" type="time" required></div>
+          <div><label for="room">Room</label><input id="room" required></div>
+          <div><label for="capacity">Capacity</label><input id="capacity" type="number" min="1" required></div>
+        </div>
+        <label for="description">Description (optional: leave empty to get a suggestion)</label>
+        <textarea id="description" rows="3"></textarea>
+        <div class="actions" style="margin-top:14px">
+          <button type="submit" id="submit">Create session</button>
+          <button type="button" id="cancel-edit" class="secondary" hidden>Stop editing</button>
+        </div>
+      </form>
+    </section>
+
+    <aside id="suggestion" class="panel" hidden></aside>
+
+    <h2>Your sessions</h2>
+    <div data-state="loading"><div class="skeleton"></div><div class="skeleton"></div></div>
+    <div data-state="error" class="state error" hidden>Could not load your sessions. <button id="retry" class="secondary">Retry</button></div>
+    <div data-state="empty" class="state" hidden>You have no sessions yet. Create your first one above.</div>
+    <div data-state="content" id="list" hidden></div>
+  </main>
+  <script src="/assets/app.js"></script>
+  <script>
+    const { el, api, setState, toast, mountNav } = UniClubs;
+    const $ = (id) => document.getElementById(id);
+    const JSON_HEADERS = { 'Content-Type': 'application/json' };
+    let clubId = null, editingId = null;
+
+    const dayOf = (s) => {
+      const d = new Date(s + 'T00:00:00Z');
+      return isNaN(d) ? '' : d.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
+    };
+    $('date').addEventListener('change', () => { $('day').value = dayOf($('date').value); });
+
+    function resetForm() {
+      editingId = null; $('session-form').reset();
+      $('form-title').textContent = 'New session'; $('submit').textContent = 'Create session';
+      $('cancel-edit').hidden = true;
+    }
+    $('cancel-edit').addEventListener('click', resetForm);
+
+    function startEdit(ev) {
+      editingId = ev.event_id;
+      $('name').value = ev.name; $('date').value = ev.date; $('day').value = ev.day;
+      $('time').value = ev.time; $('room').value = ev.room; $('capacity').value = ev.capacity;
+      $('description').value = ev.description || '';
+      $('form-title').textContent = 'Edit "' + ev.name + '"'; $('submit').textContent = 'Save changes';
+      $('cancel-edit').hidden = false;
+      $('session-form').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    async function cancelSession(ev) {
+      if (!confirm('Cancel "' + ev.name + '"? Students keep their registrations but it disappears from the calendar.')) return;
+      const r = await api('/api/events/' + ev.event_id, { method: 'DELETE' });
+      if (r.status === 204) { toast('Session cancelled.'); loadList(); }
+      else toast((r.body && r.body.message) || 'Could not cancel', 'error');
+    }
+
+    function row(ev) {
+      return el('article', { class: 'card' },
+        el('div', { class: 'card-head' }, el('h3', {}, ev.name),
+          el('span', { class: ev.is_published ? 'badge' : 'badge off' }, ev.is_published ? 'Published' : 'Cancelled')),
+        el('p', { class: 'meta' }, ev.date + ' (' + ev.day + ') at ' + ev.time + ' · ' + ev.room + ' · Capacity ' + ev.capacity),
+        ev.is_published ? el('div', { class: 'actions' },
+          el('button', { class: 'secondary', onclick: () => startEdit(ev) }, 'Edit'),
+          el('button', { class: 'danger', onclick: () => cancelSession(ev) }, 'Cancel session')) : null);
+    }
+
+    async function loadList() {
+      setState('loading');
+      try {
+        const r = await api('/api/club/registrations');
+        if (!r.ok) throw new Error('failed');
+        const events = r.body.events || [];
+        clubId = events.length ? events[0].club_id : null;
+        $('club-row').hidden = clubId != null;
+        if (!events.length) { setState('empty'); return; }
+        $('list').replaceChildren(...events.map(row));
+        setState('content');
+      } catch (e) { setState('error'); }
+    }
+
+    function showSuggestion(eventId, s) {
+      const box = $('suggestion');
+      box.replaceChildren(
+        el('strong', {}, 'Suggested description (' + (s.source === 'model' ? 'from the AI model' : 'automatic fallback') + ')'),
+        el('p', {}, s.text),
+        el('p', { class: 'meta' }, 'Nothing is saved until you accept it.'),
+        el('div', { class: 'actions' },
+          el('button', { onclick: async () => {
+            const r = await api('/api/events/' + eventId, { method: 'PATCH', headers: JSON_HEADERS, body: JSON.stringify({ description: s.text }) });
+            if (r.ok) { toast('Description saved.'); box.hidden = true; }
+            else toast((r.body && r.body.message) || 'Could not save', 'error');
+          } }, 'Use this description'),
+          el('button', { class: 'secondary', onclick: () => { box.hidden = true; } }, 'Dismiss')));
+      box.hidden = false;
+    }
+
+    $('session-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const body = {
+        name: $('name').value, date: $('date').value, day: $('day').value || dayOf($('date').value),
+        time: $('time').value, room: $('room').value, capacity: Number($('capacity').value)
+      };
+      const desc = $('description').value.trim();
+      if (desc) body.description = desc;
+      $('submit').disabled = true;
+      try {
+        let r;
+        if (editingId) {
+          r = await api('/api/events/' + editingId, { method: 'PATCH', headers: JSON_HEADERS, body: JSON.stringify(body) });
+        } else {
+          body.club_id = clubId != null ? clubId : Number($('club').value);
+          r = await api('/api/events', { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(body) });
+        }
+        if (!r.ok) { toast((r.body && r.body.message) || 'Could not save', 'error'); return; }
+        toast(editingId ? 'Session updated.' : 'Session created.');
+        if (!editingId && !desc && r.body.suggestion) showSuggestion(r.body.event.id, r.body.suggestion);
+        resetForm(); loadList();
+      } catch (err) { toast('Network error. Try again.', 'error'); }
+      finally { $('submit').disabled = false; }
+    });
+
+    $('retry').addEventListener('click', loadList);
+    mountNav('/owner').then((role) => {
+      if (role === 'student') { window.location.href = '/events'; return; }
+      loadList();
+    });
+  </script>
+</body>
+</html>

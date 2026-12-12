@@ -93,7 +93,7 @@ test('AC-9 list_my_registrations for a club owner is a tool error', async () => 
   assert.strictEqual(res.isError, true);
 });
 
-test('AC-7 list_club_registrations shows student e-mails only for the session whose deadline has passed', async () => {
+test('AC-7 list_club_registrations shows student e-mails as soon as students register', async () => {
   const res = await callTool('owner1@uni.edu', 'list_club_registrations');
   assert.strictEqual(res.isError, false);
   const past = res.data.find((e) => e.name === 'Past Session');
@@ -102,7 +102,10 @@ test('AC-7 list_club_registrations shows student e-mails only for the session wh
     past.registrations.map((r) => r.email).sort(),
     ['student1@uni.edu', 'student2@uni.edu']
   );
-  assert.deepStrictEqual(future.registrations, []);
+  assert.deepStrictEqual(
+    future.registrations.map((r) => r.email),
+    ['student1@uni.edu']
+  );
 });
 
 test('AC-7 list_club_registrations for a student is a tool error', async () => {

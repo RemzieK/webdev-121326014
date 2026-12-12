@@ -6,6 +6,7 @@ import { runMigrations, checkHealth } from './data/db.js';
 import { seedDatabase } from './data/seed.js';
 import { setupAuthRoutes } from './routes/auth.js';
 import { setupEventRoutes } from './routes/events.js';
+import { setupPageRoutes } from './routes/pages.js';
 import { setupRegistrationRoutes } from './routes/registrations.js';
 import { setupSessionRoutes } from './routes/sessions.js';
 import { notFound, errorHandler, createHealthHandler } from './middleware/errors.js';
@@ -23,9 +24,10 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 
-// Prevent express.static from serving events.html directly
+// Prevent express.static from serving the signed-in pages directly
+const PROTECTED_FILES = ['/events.html', '/my-registrations.html', '/owner.html', '/owner-registrations.html', '/session.html'];
 app.use((req, res, next) => {
-  if (req.path === '/events.html') {
+  if (PROTECTED_FILES.includes(req.path)) {
     return res.status(404).send('Not found');
   }
   next();
@@ -36,6 +38,7 @@ app.use(express.static(path.join(process.cwd(), 'public')));
 // Setup routes
 setupAuthRoutes(app);
 setupEventRoutes(app);
+setupPageRoutes(app);
 setupRegistrationRoutes(app);
 setupSessionRoutes(app);
 

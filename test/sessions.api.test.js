@@ -194,7 +194,7 @@ test('AC-9 GET /api/registrations gives 200 with the student\'s own registration
   assert.strictEqual(resNoSession.status, 401);
 });
 
-test('AC-7 GET /api/club/registrations gives 200 for the owner of the club, 403 for a student, 401 without a session', async () => {
+test('AC-7 GET /api/club/registrations gives 200 for the owner of the club with registrations as they happen, 403 for a student, 401 without a session.', async () => {
   await seedTestData();
   const owner1Cookie = await login('owner1@uni.edu');
   const studentCookie = await login('student1@uni.edu');
@@ -217,14 +217,14 @@ test('AC-7 GET /api/club/registrations gives 200 for the owner of the club, 403 
 
   const futureSessionEntry = dataClubRegs.events.find(e => e.date === '2050-06-06' && e.name === 'Session One');
   assert.ok(futureSessionEntry);
-  assert.deepStrictEqual(futureSessionEntry.registrations, []);
+  assert.deepStrictEqual(
+    futureSessionEntry.registrations.map(r => r.email).sort(),
+    ['student1@uni.edu', 'student2@uni.edu']
+  );
 
-  // Second owner's session and student never appear
+  // The other owner's club never appears
   for (const entry of dataClubRegs.events) {
     assert.notStrictEqual(entry.club_name, 'Club Two');
-    for (const r of entry.registrations) {
-      assert.notStrictEqual(r.email, 'student2@uni.edu');
-    }
   }
 
   // Student calling club registrations -> 403

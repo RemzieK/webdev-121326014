@@ -38,7 +38,7 @@ export async function suggestDescription(details, { client, apiKey = process.env
   });
 
   const notesClean = sanitizeNotes(details?.notes);
-  const prompt = `Name: ${details?.name || ''}\nCategory: ${details?.category || ''}\nDate: ${details?.date || ''}\nLocation: ${details?.location || ''}\nNotes: ${notesClean}`;
+  const prompt = `Write a short, friendly description (maximum 2 sentences, no questions, no lists, no markdown) of this university club session, for students.\nName: ${details?.name || ''}\nCategory: ${details?.category || ''}\nDate: ${details?.date || ''}\nLocation: ${details?.location || ''}\nNotes: ${notesClean}`;
 
     const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);

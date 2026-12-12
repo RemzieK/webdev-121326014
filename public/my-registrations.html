@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My registrations - UniClubs</title>
+  <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+  <div id="nav"></div>
+  <main>
+    <h1>My registrations</h1>
+    <p class="lead">Sessions you have signed up for.</p>
+    <div data-state="loading"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
+    <div data-state="error" class="state error" hidden>Could not load your registrations. <button id="retry" class="secondary">Retry</button></div>
+    <div data-state="empty" class="state" hidden>You have not registered for any session yet. <a href="/events">Browse sessions</a></div>
+    <div data-state="content" id="list" hidden></div>
+  </main>
+  <script src="/assets/app.js"></script>
+  <script>
+    const { el, api, setState, toast, mountNav } = UniClubs;
+
+    function card(r, regId) {
+      const actions = regId == null
+        ? el('span', { class: 'meta' }, 'Cancellation is no longer possible for this session.')
+        : el('button', { class: 'danger', onclick: () => cancel(regId) }, 'Cancel registration');
+      return el('article', { class: 'card' },
+        el('div', { class: 'card-head' }, el('h3', {}, r.name), el('span', { class: 'badge' }, r.club_name)),
+        el('p', { class: 'meta' }, r.date + ' at ' + r.time + ' · ' + r.room),
+        el('div', { class: 'actions' }, actions));
+    }
+
+    async function cancel(regId) {
+      if (!confirm('Cancel this registration?')) return;
+      const r = await api('/api/registrations/' + regId, { method: 'DELETE' });
+      if (r.status === 204) { toast('Registration cancelled.'); load(); }
+      else toast((r.body && r.body.message) || 'Cancellation failed', 'error');
+    }
+
+    async function load() {
+      setState('loading');
+      try {
+        const [regs, evs] = await Promise.all([api('/api/registrations'), api('/api/events')]);
+        if (!regs.ok || !evs.ok) throw new Error('failed');
+        const idByEvent = new Map((evs.body.events || [])
+          .filter((e) => e.my_registration_id != null).map((e) => [e.id, e.my_registration_id]));
+        const list = regs.body.registrations || [];
+        if (!list.length) { setState('empty'); return; }
+        document.getElementById('list').replaceChildren(...list.map((r) => card(r, idByEvent.get(r.event_id))));
+        setState('content');
+      } catch (e) { setState('error'); }
+    }
+
+    document.getElementById('retry').addEventListener('click', load);
+    mountNav('/my-registrations').then((role) => {
+      if (role === 'club_owner') { window.location.href = '/owner'; return; }
+      load();
+    });
+  </script>
+</body>
+</html>

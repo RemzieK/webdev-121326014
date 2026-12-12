@@ -1,7 +1,7 @@
 import { getUserByEmail } from '../data/users.js';
 import { findEventById, findEventsForWeek, findEventsByClubOwner } from '../data/events.js';
 import { findRegistrationsByUserWithEventData, findRegistrationsByEventWithUser, countRegistrationsForEvent } from '../data/registrations.js';
-import { getDeadlineDate, NotFound, NotAllowed } from './registrations.js';
+import { NotFound, NotAllowed } from './registrations.js';
 
 export { NotFound, NotAllowed };
 
@@ -100,6 +100,7 @@ export async function getSessionDetails(user, eventId) {
     room: event.room,
     capacity: event.capacity,
     is_published: event.is_published,
+    description: event.description,
     available_places
   };
 }
@@ -125,22 +126,14 @@ export async function listClubRegistrations(user, now = new Date()) {
     throw new NotAllowed('Only club owners can view club registrations');
   }
   const events = await findEventsByClubOwner(user.id);
-  const nowObj = new Date(now);
 
   const result = [];
   for (const event of events) {
-    const deadline = getDeadlineDate(event.date);
-    const deadlineObj = new Date(deadline);
-    const hasPassed = nowObj > deadlineObj;
-
-    let regs = [];
-    if (hasPassed) {
-      const dbRegs = await findRegistrationsByEventWithUser(event.id);
-      regs = dbRegs.map(r => ({
-        email: r.email,
-        study_level: r.study_level
-      }));
-    }
+    const dbRegs = await findRegistrationsByEventWithUser(event.id);
+    const regs = dbRegs.map(r => ({
+      email: r.email,
+      study_level: r.study_level
+    }));
 
     result.push({
       event_id: event.id,
@@ -151,6 +144,7 @@ export async function listClubRegistrations(user, now = new Date()) {
       day: event.day,
       time: event.time,
       room: event.room,
+      description: event.description,
       capacity: event.capacity,
       is_published: event.is_published,
       registrations: regs

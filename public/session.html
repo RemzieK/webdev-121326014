@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Session - UniClubs</title>
+  <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+  <div id="nav"></div>
+  <main>
+    <p><a href="/events">&larr; All sessions</a></p>
+    <div data-state="loading"><div class="skeleton"></div></div>
+    <div data-state="error" class="state error" hidden>Could not load this session. <button id="retry" class="secondary">Retry</button></div>
+    <div data-state="empty" class="state" hidden>This session does not exist or is not published.</div>
+    <article data-state="content" id="detail" class="card" hidden></article>
+  </main>
+  <script src="/assets/app.js"></script>
+  <script>
+    const { el, api, setState, toast, mountNav } = UniClubs;
+    const id = Number(location.pathname.split('/').pop());
+    let role = null;
+
+    async function act(regId) {
+      const r = regId == null
+        ? await api('/api/events/' + id + '/registrations', { method: 'POST' })
+        : await api('/api/registrations/' + regId, { method: 'DELETE' });
+      if (r.ok) { toast(regId == null ? 'You are registered.' : 'Registration cancelled.'); load(); }
+      else toast((r.body && r.body.message) || 'Action failed', 'error');
+    }
+
+    async function load() {
+      setState('loading');
+      try {
+        const d = await api('/api/events/' + id);
+        if (d.status === 404) { setState('empty'); return; }
+        if (!d.ok) throw new Error('failed');
+        const ev = d.body.event;
+        let regId = null;
+        if (role === 'student') {
+          const list = await api('/api/events');
+          const mine = ((list.body && list.body.events) || []).find((e) => e.id === ev.id);
+          regId = mine ? mine.my_registration_id : null;
+        }
+        const actions = role !== 'student' ? null
+          : regId == null
+            ? el('button', { onclick: () => act(null) }, ev.available_places > 0 ? 'Register' : 'Session is full')
+            : el('button', { class: 'danger', onclick: () => act(regId) }, 'Cancel registration');
+        const detail = document.getElementById('detail');
+        detail.replaceChildren(
+          el('div', { class: 'card-head' }, el('h2', {}, ev.name), el('span', { class: 'badge' }, ev.club_name)),
+          el('p', { class: 'meta' }, ev.date + ' (' + ev.day + ') at ' + ev.time + ' · ' + ev.room),
+          el('p', {}, 'Capacity: ' + ev.capacity + ' · Available places: ' + ev.available_places),
+          el('p', {}, ev.description || 'No description yet.'),
+          el('div', { class: 'actions' }, actions));
+        if (actions && ev.available_places <= 0 && regId == null) actions.disabled = true;
+        setState('content');
+      } catch (e) { setState('error'); }
+    }
+
+    document.getElementById('retry').addEventListener('click', load);
+    mountNav('').then((r) => { role = r; load(); });
+  </script>
+</body>
+</html>

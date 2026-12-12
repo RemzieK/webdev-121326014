@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Registrations - UniClubs</title>
+  <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+  <div id="nav"></div>
+  <main>
+    <h1>Who signed up</h1>
+    <p class="lead">Students who registered for your sessions, show as they sign up.</p>
+    <div data-state="loading"><div class="skeleton"></div><div class="skeleton"></div></div>
+    <div data-state="error" class="state error" hidden>Could not load registrations. <button id="retry" class="secondary">Retry</button></div>
+    <div data-state="empty" class="state" hidden>You have no sessions yet.</div>
+    <div data-state="content" id="list" hidden></div>
+  </main>
+  <script src="/assets/app.js"></script>
+  <script>
+    const { el, api, setState, mountNav } = UniClubs;
+
+    function card(ev) {
+      const regs = ev.registrations || [];
+      const body = regs.length
+        ? el('table', {}, el('thead', {}, el('tr', {}, el('th', {}, 'Student'), el('th', {}, 'Study level'))),
+            el('tbody', {}, regs.map((r) => el('tr', {}, el('td', {}, r.email), el('td', {}, r.study_level || '-')))))
+        : el('p', { class: 'meta' }, 'No registrations to show yet.');
+      return el('article', { class: 'card' },
+        el('div', { class: 'card-head' }, el('h3', {}, ev.name),
+          el('span', { class: ev.is_published ? 'badge' : 'badge off' }, ev.is_published ? 'Published' : 'Cancelled')),
+        el('p', { class: 'meta' }, ev.date + ' at ' + ev.time + ' · ' + ev.room), body);
+    }
+
+    async function load() {
+      setState('loading');
+      try {
+        const r = await api('/api/club/registrations');
+        if (!r.ok) throw new Error('failed');
+        const events = r.body.events || [];
+        if (!events.length) { setState('empty'); return; }
+        document.getElementById('list').replaceChildren(...events.map(card));
+        setState('content');
+      } catch (e) { setState('error'); }
+    }
+
+    document.getElementById('retry').addEventListener('click', load);
+    mountNav('/owner/registrations').then((role) => {
+      if (role === 'student') { window.location.href = '/events'; return; }
+      load();
+    });
+  </script>
+</body>
+</html>

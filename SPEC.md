@@ -9,7 +9,7 @@ Club Events
 - Students can register for individual sessions, choose multiple sessions and cancel registrations before the weekly deadline
 - Registration opens and closes according to a fixed weekly schedule, with no registrations or cancellations allowed after closing
 - Each session has a limited capacity, and once full, no additional students can register
-- Club owners can view the names and study levels of students registered for their own sessions after registration closes
+- Club owners can view the names and study levels of students registered for their own sessions, as soon as they register
 - Students can view and manage their own registrations
 - Users can sign in using a password or a social login provider, with both methods connected to the same account
 - The application provides separate student and club owner permissions
@@ -83,7 +83,7 @@ Club Events
 - [AC-4] A student who tries to register for a full session sees an "Event is full" message, and no new registration is created.
 - [AC-5] A student who cancels a registration before the deadline sees the session removed from their registrations, and the registration is deleted or marked as cancelled.
 - [AC-6] A student who tries to register twice for the same session sees an error, and only one active registration exists.
-- [AC-7] A club owner who opens their registration list after registration closes sees the names and study levels of students registered for their sessions.
+- [AC-7] A club owner who opens their registration list sees the names and study levels of students registered for their sessions as soon as they register.
 - [AC-8] A club owner who edits or cancels a session sees the updated information in the shared calendar.
 - [AC-9] A student who opens their personal registrations screen sees all sessions they have signed up for.
 - [AC-10] A student who attempts to access another club owner's management page is denied access.
@@ -156,4 +156,4 @@ Club Events
 - Code only: AC-19 and AC-20 are proven only by a static test that looks for the loading text, the error text and the Retry button in public/events.html. The error state was also checked by hand (events table renamed, Retry clicked). The loading state is too fast to see.
 - Not built: PKCE for Google sign-in (state is implemented, PKCE is deferred). Linking Google while already signed in is not built; linking happens on sign-in by verified e-mail.
 - Missed or reinterpreted: the agent served events.html directly, so it was reachable without signing in until I had it blocked; it also computed "today" in UTC, which can be a day off around midnight (slice 1).
-- Changed: AC-16 also covers an unknown e-mail (same message as a wrong password).
+- Changed: AC-16 also covers an unknown e-mail (same message as a wrong password). AC-7: owners now see registrations immediately, not only after the deadline. The deadline restricts students, not the owner, and it still blocks editing (AC-8).

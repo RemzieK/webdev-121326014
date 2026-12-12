@@ -83,16 +83,17 @@ test('AC-2 upcoming sessions have club name, date, time, room and available plac
   }
 });
 
-test('AC-7 club owner gets names and study levels only for sessions whose deadline has passed, and not for others', async () => {
+test('AC-7 club owner gets names and study levels as soon as students register, and not for others', async () => {
   const seed = await seedTestData();
   const owner = await resolveCaller('owner1@uni.edu');
 
-  // Before deadline: 2050-05-20T12:00:00Z (deadline is Friday 2050-06-03 18:00 Europe/Sofia)
+  // The owner now sees registrations as soon as they exist, before the deadline too
   const beforeNow = new Date('2050-05-20T12:00:00Z');
   const regsBefore = await listClubRegistrations(owner, beforeNow);
-  for (const sessionRegs of regsBefore) {
-    assert.deepStrictEqual(sessionRegs.registrations, []);
-  }
+  const first = regsBefore.find(s => s.name === 'Session One');
+  assert.strictEqual(first.registrations.length, 2);
+  const second = regsBefore.find(s => s.name === 'Session Two Next Week');
+  assert.deepStrictEqual(second.registrations, []);
 
   // After deadline: 2050-06-04T12:00:00Z
   const afterNow = new Date('2050-06-04T12:00:00Z');

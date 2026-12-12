@@ -1,28 +1,29 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Upcoming Club Sessions</title>
-  <style>
-    body { font-family: sans-serif; max-width: 800px; margin: 40px auto; padding: 0 20px; }
-    .loading { color: #666; }
-    .error { color: red; }
-    .success { color: green; }
-    .event-card { border: 1px solid #ccc; padding: 15px; margin-bottom: 10px; border-radius: 4px; }
-  </style>
+  <link rel="stylesheet" href="/assets/style.css">
 </head>
 <body>
+  <div id="nav"></div>
+  <main>
   <h1>Upcoming Club Sessions</h1>
-  <div id="loading" class="loading">Loading sessions...</div>
-  <div id="error" class="error" style="display: none;">
+  <p class="lead">Pick a session and register before the weekly deadline.</p>
+  <div id="loading" class="state">Loading sessions...</div>
+  <div id="error" class="state error" style="display: none;">
     Failed to load sessions. <button id="retry-btn">Retry</button>
   </div>
-  <div id="action-error" class="error" style="display: none;"></div>
-  <div id="success-msg" class="success" style="display: none;"></div>
-  <div id="empty" style="display: none;">No upcoming sessions published at this time.</div>
+  <div id="action-error" class="state error" style="display: none;"></div>
+  <div id="success-msg" class="state" style="display: none; color: var(--ok);"></div>
+  <div id="empty" class="state" style="display: none;">No upcoming sessions published at this time.</div>
   <div id="events-list"></div>
-
+  </main>
+  <script src="/assets/app.js"></script>
   <script>
+    UniClubs.mountNav('/events').then((role) => {
+      if (role === 'club_owner') window.location.href = '/owner';
+    });
     async function loadEvents() {
       const loadingEl = document.getElementById('loading');
       const errorEl = document.getElementById('error');
@@ -56,7 +57,7 @@
 
         events.forEach(ev => {
           const card = document.createElement('div');
-          card.className = 'event-card';
+          card.className = 'card';
 
           const h3 = document.createElement('h3');
           h3.textContent = ev.name + ' (' + ev.club_name + ')';
@@ -142,8 +143,11 @@
               }
             });
           }
-          card.appendChild(btn);
-          listEl.appendChild(card);
+          const more = document.createElement('a');
+          more.href = '/sessions/' + ev.id; more.textContent = 'Details'; more.className = 'btn secondary';
+          const row = document.createElement('div'); row.className = 'actions';
+          row.append(btn, more); card.appendChild(row); listEl.appendChild(card);
+          return;
         });
       } catch (err) {
         loadingEl.style.display = 'none';
