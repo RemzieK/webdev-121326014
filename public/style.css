@@ -222,3 +222,8 @@ th{
     text-align:center;
     margin-top:10px
 }
+:root{--muted:#565b7a}
+.bar{flex-wrap:wrap}
+nav a,.btn,button{min-height:44px}
+nav a,.btn{display:inline-flex;align-items:center}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--accent)}

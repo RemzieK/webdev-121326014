@@ -76,6 +76,18 @@ Club Events
 - **Where the code does not match the layering.** The `!req.user` check is repeated by hand in each route handler instead of living in one middleware, so a new route could forget it. I left it because there are only two registration routes and each is covered by a 401 test (AC-27), but a shared `requireUser` middleware would be cleaner.
 - **MCP.** The tools in `mcp-server/server.js` do not go through the routes. They load `src/services/sessions.js` with a lazy `import()`, resolve the caller from `MCP_USER_EMAIL` with `resolveCaller`, and call the same service functions the HTTP routes call, so they hit the same rules and the same errors. They contain no SQL.
 
+### How each screen is rendered
+| Screen | Rendered | Why | While the data is on its way |
+| --- | --- | --- | --- |
+| Sign in (`/login`) | in the browser | The page is one static HTML file with no data to load, so the form is usable at once. The login request is sent from JavaScript, so a wrong password shows an error without reloading the page. | The form is there immediately. After submit the button is disabled and "Signing in..." appears. |
+| Upcoming sessions (`/events`) | in the browser | The list changes after every Register or Cancel. Redrawing it in the browser avoids a reload and keeps the confirmation message on screen. Rendering it on the server would repeat the same rules for a second client. | "Loading sessions..." until `GET /api/events` answers, then the cards, the empty message, or an error with Retry. |
+| Session details (`/sessions/:id`) | in the browser | The id is read from the URL and the page asks the same JSON API as the other screens, so the rules stay in one place (the services). | One grey skeleton card, then the details, "does not exist", or an error with Retry. |
+| My registrations (`/my-registrations`) | in the browser | The list must update right after a cancel. The same JSON API also serves the MCP tools. | Three skeleton cards, then the list, the empty message, or an error with Retry. Measured: 6 requests, 403 ms without throttling, 2.43 s on Slow 4G. |
+| Owner dashboard (`/owner`) | in the browser | The form is static and the owner's session list reloads after every create, edit or cancel. The AI suggestion arrives after the save and appears without leaving the page. | The form is there at once. Two skeleton cards in the list, then the sessions, the empty message, or an error with Retry. |
+| Owner registrations (`/owner/registrations`) | in the browser | It reads the same endpoint as the dashboard and draws one table per session. Nothing on it needs a full page reload. | Two skeleton cards, then the tables, the empty message, or an error with Retry. |
+
+All six screens are static HTML files. The server checks the session cookie (redirecting to `/login` when there is none), sends the file, and the browser then asks `/api/...` for the data. Waterfall on `/my-registrations`: the HTML, then `style.css` and `app.js`, then `/api/registrations` (the role check), and only then `/api/registrations` and `/api/events` together. Content therefore appears after two rounds of API calls (403 ms normally, 2.43 s on Slow 4G). A `/api/me` route would remove one round.
+
 ## Acceptance criteria
 - [AC-1] A club owner who creates a club session sees it appear in the shared calendar, and a new row is saved in events.
 - [AC-2] A student who opens the upcoming sessions calendar sees all published sessions with their club names, dates, times, rooms and available places.
