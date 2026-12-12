@@ -294,7 +294,7 @@ No push until the tests are green.
 
 Changed in review: the transaction was in the service layer, so I moved SQL and locking into the data layer; the test database was undecided, so tests use DATABASE_URL with cleanup between tests; I added --test-concurrency=1, the type decisions, the MCP async change and ordered steps, and removed the ssl override.
 
-## 2026-12-10 · Exercise 4: SQLite to Postgres (Neon)
+## 2026-12-11 · Exercise 4: SQLite to Postgres (Neon)
 - Goal: move the app from SQLite to Postgres on Neon, keep all SQL in src/data/, keep every rule, message and status code, and get npm test green again.
 - Delegated: pg install and pool, migration runner, migrations, data layer, async services and routes, MCP server, conversion of the test files.
 - Checkpoints: planned each step before any code; read every diff and answered "Allow once" (never "for this session"); ran the migrations against Neon myself; registered a session in the browser and checked Tables in Neon; ran npm test after each batch of tests.
@@ -305,5 +305,13 @@ Changed in review: the transaction was in the service layer, so I moved SQL and 
   - The Gemini free-tier quota interrupted several requests.
 - Changed by hand: locking is one data-layer function (`insertRegistrationIfFree`, SELECT ... FOR UPDATE on one client) and the service keeps the rules; `is_published` stays INTEGER 0/1; migrations 001, 003 and 004 were edited in place (allowed once, because the Postgres database was new and empty); tests share one helper (test/lib/testDb.mjs) that truncates only when NODE_ENV is "test"; I added a concurrent-registration test (capacity 1: one succeeds, one gets Conflict).
 
-## 2026-12-10 · Exercise 4: /health, 404 and error handler
+## 2026-12-11 · Exercise 4: /health, 404 and error handler
 - /health and error handler: I asked for a plan first and changed it before the go (the 500/503 tests first re-implemented the handlers in the test instead of testing the real ones, so the handlers moved to src/middleware/errors.js). Checked with curl: 200 on /health, `{"error":"Not found"}` on an unknown path, 400 with one sentence on broken JSON; the stack trace appeared only in the server terminal.
+
+## 2026-12-12 · Exercise 4
+- Goal: add the missing screens, finish READINESS.md and docs/UI.md, and finish exercise 4.
+- Delegated: first drafts of the screen pages, the page tests, and the text of READINESS.md.
+- Checkpoints: ran the tests and the coverage gate (153 tests, gate 1 at 100%) before each push; read `git diff --staged` for keys; tested every claim on the live site myself.
+- Went wrong: the agent said the sharper secrets search would print nothing. False: it printed code lines and dummy test values; I read each one. It also said the app would answer 503 on /health with a wrong database address. False: the container crashes in `runMigrations` before it listens. Found by running the container. It also did not know the MCP server still registered two template tools (`find_lecture`, `count_lectures`); I found them by reading `mcp-server/server.js`.
+- Changed by hand: the error state hung on loading when the role request failed, so `getRole()` now catches the failure. 
+- Deliberate decision: I changed AC-7 (owners see registrations as soon as students register) and edited three tests to match; gate 1 stayed at 100%.

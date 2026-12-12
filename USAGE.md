@@ -28,3 +28,4 @@ One row per agent session. In Gemini CLI, type `/stats` before you quit and copy
 | 2026-12-11 | Gemini CLI (gemini-3.5-flash-lite) /health, 404 and error handling | 429,753 | 6,337 (363,590 cache reads) |---| 0 (free tier) |
 | 2026-12-11 | Gemini CLI (gemini-3.5-flash-lite) dockerfile and .dockerignore | 129,387 | 685 (93,298 cache reads) |---| 0 (free tier) |
 | 2026-12-11 | Gemini CLI (gemini-3.5-flash-lite) coverage job | 155,778 | 3,612 (101,516 cache reads) |---| 0 (free tier) |
+| 2026-12-12 | Gemini CLI (gemini-3.5-flash-lite) break on purpose, rendered screens, READINESS.md | Not recorded | Not recorded |---| 0 (free tier) | The session terminal kept flickering, again now allowing me to take any actions so i ended the session 
